@@ -175,17 +175,28 @@ class BlueLinkRepository(
     }
 
     suspend fun executeSlot(slot: WidgetSlot): CommandResult {
+        val favorites = store.getFavorites()
+        val activeClimate = store.getActiveClimateOptions()
         return when (slot.actionType) {
             QuickActionType.LOCK -> lockVehicle()
             QuickActionType.UNLOCK -> unlockVehicle()
-            QuickActionType.START_DEFAULT -> startVehicle(store.getActiveClimateOptions(), "Engine")
+            QuickActionType.START_HOT -> {
+                val climate = slot.resolveClimate(activeClimate, favorites)
+                startVehicle(climate, slot.resolveLabel(favorites))
+            }
+            QuickActionType.START_COLD -> {
+                val climate = slot.resolveClimate(activeClimate, favorites)
+                startVehicle(climate, slot.resolveLabel(favorites))
+            }
+            QuickActionType.START_DEFAULT -> {
+                val climate = slot.customClimate ?: activeClimate
+                startVehicle(climate, slot.customLabel?.takeIf { it.isNotBlank() } ?: "Engine")
+            }
             QuickActionType.START_FAVORITE -> {
-                val preset = store.getFavorites().firstOrNull { it.id == slot.favoriteId }
-                if (preset != null) {
-                    startVehicle(preset.climate, preset.name)
-                } else {
-                    startVehicle(store.getActiveClimateOptions(), "Engine")
-                }
+                val preset = favorites.firstOrNull { it.id == slot.favoriteId }
+                val climate = slot.customClimate ?: preset?.climate ?: activeClimate
+                val label = slot.customLabel?.takeIf { it.isNotBlank() } ?: preset?.name ?: "Engine"
+                startVehicle(climate, label)
             }
             QuickActionType.STOP_ENGINE -> stopVehicle()
             QuickActionType.HORN_LIGHTS -> hornAndLights()

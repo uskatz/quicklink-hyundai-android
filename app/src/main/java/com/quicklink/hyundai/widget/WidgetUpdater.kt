@@ -22,14 +22,21 @@ object WidgetUpdater {
 
     fun refreshAllWidgets(context: Context) {
         val manager = AppWidgetManager.getInstance(context)
-        val singleIds = manager.getAppWidgetIds(ComponentName(context, QuickActionButtonWidgetProvider::class.java))
-        singleIds.forEach { updateWidget(context, manager, it, WidgetKind.SINGLE_BUTTON) }
 
-        val barIds = manager.getAppWidgetIds(ComponentName(context, QuickControlBarWidgetProvider::class.java))
-        barIds.forEach { updateWidget(context, manager, it, WidgetKind.CONTROL_BAR) }
+        manager.getAppWidgetIds(ComponentName(context, HotStartWidgetProvider::class.java))
+            .forEach { updateWidget(context, manager, it, WidgetKind.CLIMATE_HOT) }
 
-        val cardIds = manager.getAppWidgetIds(ComponentName(context, VehicleDashboardWidgetProvider::class.java))
-        cardIds.forEach { updateWidget(context, manager, it, WidgetKind.DASHBOARD_CARD) }
+        manager.getAppWidgetIds(ComponentName(context, ColdStartWidgetProvider::class.java))
+            .forEach { updateWidget(context, manager, it, WidgetKind.CLIMATE_COLD) }
+
+        manager.getAppWidgetIds(ComponentName(context, QuickActionButtonWidgetProvider::class.java))
+            .forEach { updateWidget(context, manager, it, WidgetKind.SINGLE_BUTTON) }
+
+        manager.getAppWidgetIds(ComponentName(context, QuickControlBarWidgetProvider::class.java))
+            .forEach { updateWidget(context, manager, it, WidgetKind.CONTROL_BAR) }
+
+        manager.getAppWidgetIds(ComponentName(context, VehicleDashboardWidgetProvider::class.java))
+            .forEach { updateWidget(context, manager, it, WidgetKind.DASHBOARD_CARD) }
     }
 
     fun updateWidget(
@@ -40,9 +47,13 @@ object WidgetUpdater {
     ) {
         val repo = BlueLinkRepository.getInstance(context)
         val favorites = repo.getFavorites()
-        val config = repo.store.getWidgetConfig(appWidgetId) ?: defaultConfig(appWidgetId, kind)
+        val config = repo.store.getWidgetConfig(appWidgetId) ?: defaultConfig(appWidgetId, kind).also {
+            repo.store.saveWidgetConfig(it)
+        }
 
         val views = when (kind) {
+            WidgetKind.CLIMATE_HOT -> buildClimateStartViews(context, appWidgetId, config, isHot = true, repo = repo, favorites = favorites)
+            WidgetKind.CLIMATE_COLD -> buildClimateStartViews(context, appWidgetId, config, isHot = false, repo = repo, favorites = favorites)
             WidgetKind.SINGLE_BUTTON -> buildSingleActionViews(context, appWidgetId, config, favorites)
             WidgetKind.CONTROL_BAR -> buildControlBarViews(context, appWidgetId, config, favorites)
             WidgetKind.DASHBOARD_CARD -> buildDashboardCardViews(context, appWidgetId, config, repo, favorites)
@@ -53,6 +64,32 @@ object WidgetUpdater {
 
     fun defaultConfig(appWidgetId: Int, kind: WidgetKind): WidgetConfig {
         return when (kind) {
+            WidgetKind.CLIMATE_HOT -> WidgetConfig(
+                appWidgetId = appWidgetId,
+                kind = WidgetKind.CLIMATE_HOT,
+                title = "Hot Start",
+                slots = listOf(
+                    WidgetSlot(
+                        actionType = QuickActionType.START_HOT,
+                        customLabel = "Hot Start",
+                        accentHex = "#EA580C",
+                        customClimate = DefaultPresets.hotClimate()
+                    )
+                )
+            )
+            WidgetKind.CLIMATE_COLD -> WidgetConfig(
+                appWidgetId = appWidgetId,
+                kind = WidgetKind.CLIMATE_COLD,
+                title = "Cold Start",
+                slots = listOf(
+                    WidgetSlot(
+                        actionType = QuickActionType.START_COLD,
+                        customLabel = "Cold Start",
+                        accentHex = "#0284C7",
+                        customClimate = DefaultPresets.coldClimate()
+                    )
+                )
+            )
             WidgetKind.SINGLE_BUTTON -> WidgetConfig(
                 appWidgetId = appWidgetId,
                 kind = WidgetKind.SINGLE_BUTTON,
@@ -74,6 +111,89 @@ object WidgetUpdater {
         }
     }
 
+    private fun buildClimateStartViews(
+        context: Context,
+        appWidgetId: Int,
+        config: WidgetConfig,
+        isHot: Boolean,
+        repo: BlueLinkRepository,
+        favorites: List<FavoritePreset>
+    ): RemoteViews {
+        val views = RemoteViews(context.packageName, R.layout.widget_climate_start)
+        val kind = if (isHot) WidgetKind.CLIMATE_HOT else WidgetKind.CLIMATE_COLD
+        val fallbackAction = if (isHot) QuickActionType.START_HOT else QuickActionType.START_COLD
+        val slot = config.slots.firstOrNull() ?: WidgetSlot(
+            actionType = fallbackAction,
+            customClimate = if (isHot) DefaultPresets.hotClimate() else DefaultPresets.coldClimate()
+        )
+        val climate = slot.resolveClimate(repo.getActiveClimateOptions(), favorites)
+        val accentHex = if (isHot) "#EA580C" else "#0284C7"
+        val accentColor = parseColorSafe(slot.accentHex ?: accentHex)
+
+        views.setInt(
+            R.id.widget_climate_root,
+            "setBackgroundResource",
+            if (isHot) R.drawable.widget_bg_hot else R.drawable.widget_bg_cold
+        )
+        views.setImageViewResource(
+            R.id.widget_climate_icon,
+            if (isHot) R.drawable.ic_widget_flame else R.drawable.ic_widget_snowflake
+        )
+        views.setInt(R.id.widget_climate_icon, "setColorFilter", accentColor)
+        views.setTextViewText(R.id.widget_climate_title, slot.resolveLabel(favorites))
+        views.setTextViewText(R.id.widget_climate_temp, "${climate.temperatureF}°F")
+        views.setTextViewText(R.id.widget_climate_timer, "${climate.durationMinutes} min")
+        views.setTextColor(R.id.widget_climate_timer, accentColor)
+        views.setTextColor(R.id.widget_climate_minus, accentColor)
+        views.setTextColor(R.id.widget_climate_plus, accentColor)
+
+        views.setInt(
+            R.id.widget_climate_start,
+            "setBackgroundResource",
+            if (isHot) R.drawable.widget_btn_hot else R.drawable.widget_btn_cold
+        )
+        views.setTextViewText(
+            R.id.widget_climate_start,
+            if (config.isBusy) "..." else "Start"
+        )
+
+        val statusText = when {
+            config.isBusy -> "Sending (${climate.temperatureF}°F • ${climate.durationMinutes}m)..."
+            !config.lastStatusText.isNullOrBlank() -> config.lastStatusText
+            else -> null
+        }
+        if (statusText != null) {
+            views.setViewVisibility(R.id.widget_climate_status, View.VISIBLE)
+            views.setTextViewText(R.id.widget_climate_status, statusText)
+            views.setTextColor(R.id.widget_climate_status, accentColor)
+        } else {
+            views.setViewVisibility(R.id.widget_climate_status, View.GONE)
+        }
+
+        // Bind [-] temperature button
+        views.setOnClickPendingIntent(
+            R.id.widget_climate_minus,
+            adjustTempPendingIntent(context, appWidgetId, kind, delta = -1, requestOffset = 11)
+        )
+        // Bind [+] temperature button
+        views.setOnClickPendingIntent(
+            R.id.widget_climate_plus,
+            adjustTempPendingIntent(context, appWidgetId, kind, delta = +1, requestOffset = 12)
+        )
+        // Bind tappable timer pill (cycles 3m -> 5m -> 8m -> 10m)
+        views.setOnClickPendingIntent(
+            R.id.widget_climate_timer,
+            cycleTimerPendingIntent(context, appWidgetId, kind, requestOffset = 13)
+        )
+        // Bind [Start] action button
+        views.setOnClickPendingIntent(
+            R.id.widget_climate_start,
+            actionPendingIntent(context, appWidgetId, 0, slot, kind)
+        )
+
+        return views
+    }
+
     private fun buildSingleActionViews(
         context: Context,
         appWidgetId: Int,
@@ -92,12 +212,13 @@ object WidgetUpdater {
         val statusText = when {
             config.isBusy -> "Sending..."
             !config.lastStatusText.isNullOrBlank() -> config.lastStatusText
+            slot.customClimate != null -> "${slot.customClimate.temperatureF}°F • ${slot.customClimate.durationMinutes}m"
             else -> "Tap to run"
         }
         views.setTextViewText(R.id.widget_single_status, statusText)
         views.setTextColor(
             R.id.widget_single_status,
-            if (config.isBusy || !config.lastStatusText.isNullOrBlank()) accentColor else Color.parseColor("#94A3B8")
+            if (config.isBusy || !config.lastStatusText.isNullOrBlank()) accentColor else Color.parseColor("#64748B")
         )
 
         views.setOnClickPendingIntent(
@@ -158,13 +279,12 @@ object WidgetUpdater {
                 }
                 status.fuelRangeMiles?.let { parts += "${it} mi" }
                     ?: status.fuelLevelPercent?.let { parts += "${it}% fuel" }
-                if (parts.isEmpty()) "Connected • Tap any button" else parts.joinToString(" • ")
+                if (parts.isEmpty()) "Ready • Tap any control" else parts.joinToString(" • ")
             }
             else -> "Tap to control your Hyundai"
         }
         views.setTextViewText(R.id.widget_card_subtitle, subtitle)
 
-        // Tap header opens the main app
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
         }
@@ -176,7 +296,7 @@ object WidgetUpdater {
         )
         views.setOnClickPendingIntent(R.id.widget_card_header, openPending)
 
-        // Tap refresh button refreshes live vehicle status
+        views.setInt(R.id.widget_card_refresh, "setColorFilter", Color.parseColor("#0066FF"))
         val refreshSlot = WidgetSlot(QuickActionType.REFRESH, customLabel = "Refresh")
         views.setOnClickPendingIntent(
             R.id.widget_card_refresh,
@@ -219,6 +339,46 @@ object WidgetUpdater {
         }
     }
 
+    private fun adjustTempPendingIntent(
+        context: Context,
+        appWidgetId: Int,
+        kind: WidgetKind,
+        delta: Int,
+        requestOffset: Int
+    ): PendingIntent {
+        val intent = Intent(context, WidgetActionReceiver::class.java).apply {
+            action = WidgetActionReceiver.ACTION_ADJUST_WIDGET_TEMP
+            putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
+            putExtra(WidgetActionReceiver.EXTRA_WIDGET_KIND, kind.name)
+            putExtra(WidgetActionReceiver.EXTRA_TEMP_DELTA, delta)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (appWidgetId * 31) + requestOffset,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
+    private fun cycleTimerPendingIntent(
+        context: Context,
+        appWidgetId: Int,
+        kind: WidgetKind,
+        requestOffset: Int
+    ): PendingIntent {
+        val intent = Intent(context, WidgetActionReceiver::class.java).apply {
+            action = WidgetActionReceiver.ACTION_CYCLE_WIDGET_TIMER
+            putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
+            putExtra(WidgetActionReceiver.EXTRA_WIDGET_KIND, kind.name)
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            (appWidgetId * 31) + requestOffset,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     private fun actionPendingIntent(
         context: Context,
         appWidgetId: Int,
@@ -229,15 +389,15 @@ object WidgetUpdater {
         val intent = Intent(context, WidgetActionReceiver::class.java).apply {
             action = WidgetActionReceiver.ACTION_RUN_WIDGET_COMMAND
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
+            putExtra(WidgetActionReceiver.EXTRA_SLOT_INDEX, slotIndex)
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_KIND, kind.name)
             putExtra(WidgetActionReceiver.EXTRA_ACTION_TYPE, slot.actionType.name)
             putExtra(WidgetActionReceiver.EXTRA_FAVORITE_ID, slot.favoriteId)
             putExtra(WidgetActionReceiver.EXTRA_CUSTOM_LABEL, slot.customLabel)
         }
-        val requestCode = (appWidgetId * 31) + slotIndex
         return PendingIntent.getBroadcast(
             context,
-            requestCode,
+            (appWidgetId * 31) + slotIndex,
             intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
@@ -246,6 +406,8 @@ object WidgetUpdater {
     private fun iconResFor(actionType: QuickActionType): Int = when (actionType) {
         QuickActionType.LOCK -> R.drawable.ic_widget_lock
         QuickActionType.UNLOCK -> R.drawable.ic_widget_unlock
+        QuickActionType.START_HOT -> R.drawable.ic_widget_flame
+        QuickActionType.START_COLD -> R.drawable.ic_widget_snowflake
         QuickActionType.START_DEFAULT -> R.drawable.ic_widget_power
         QuickActionType.START_FAVORITE -> R.drawable.ic_widget_star
         QuickActionType.STOP_ENGINE -> R.drawable.ic_widget_stop
@@ -254,6 +416,6 @@ object WidgetUpdater {
     }
 
     private fun parseColorSafe(hex: String): Int {
-        return runCatching { Color.parseColor(hex) }.getOrDefault(Color.parseColor("#38BDF8"))
+        return runCatching { Color.parseColor(hex) }.getOrDefault(Color.parseColor("#0066FF"))
     }
 }

@@ -19,7 +19,8 @@ import com.quicklink.hyundai.model.WidgetSlot
 import kotlinx.coroutines.delay
 
 /**
- * Executes Blue Link remote commands triggered from Home Screen widgets reliably in the background.
+ * Executes Blue Link remote commands triggered from Home Screen widgets reliably in the background,
+ * always honoring that specific widget's saved temperature and run timer.
  */
 class WidgetCommandWorker(
     appContext: Context,
@@ -28,6 +29,7 @@ class WidgetCommandWorker(
 
     override suspend fun doWork(): Result {
         val appWidgetId = inputData.getInt(WidgetActionReceiver.EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
+        val slotIndex = inputData.getInt(WidgetActionReceiver.EXTRA_SLOT_INDEX, 0)
         val kindName = inputData.getString(WidgetActionReceiver.EXTRA_WIDGET_KIND) ?: WidgetKind.SINGLE_BUTTON.name
         val actionName = inputData.getString(WidgetActionReceiver.EXTRA_ACTION_TYPE) ?: QuickActionType.UNLOCK.name
         val favoriteId = inputData.getString(WidgetActionReceiver.EXTRA_FAVORITE_ID)
@@ -37,7 +39,14 @@ class WidgetCommandWorker(
         val actionType = runCatching { QuickActionType.valueOf(actionName) }.getOrDefault(QuickActionType.UNLOCK)
 
         val repo = BlueLinkRepository.getInstance(applicationContext)
-        val slot = WidgetSlot(
+
+        // Prefer the persisted slot on this widget so live on-widget temp/timer changes are always respected
+        val savedSlot = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && slotIndex in 0..3) {
+            repo.store.getWidgetConfig(appWidgetId)?.slots?.getOrNull(slotIndex)
+        } else {
+            null
+        }
+        val slot = savedSlot ?: WidgetSlot(
             actionType = actionType,
             favoriteId = favoriteId,
             customLabel = customLabel
@@ -62,7 +71,6 @@ class WidgetCommandWorker(
             message = commandResult.message
         )
 
-        // Reset transient status text on the widget after a short display window
         if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
             delay(8_000)
             val after = repo.store.getWidgetConfig(appWidgetId)

@@ -1,5 +1,6 @@
 package com.quicklink.hyundai.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -14,12 +15,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Lock
@@ -46,21 +45,26 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.quicklink.hyundai.R
+import com.quicklink.hyundai.ui.theme.BorderLight
+import com.quicklink.hyundai.ui.theme.BrandBlue
+import com.quicklink.hyundai.ui.theme.CanvasLight
 import com.quicklink.hyundai.ui.theme.Crimson
+import com.quicklink.hyundai.ui.theme.CrimsonSoft
 import com.quicklink.hyundai.ui.theme.Emerald
-import com.quicklink.hyundai.ui.theme.IceBlue
-import com.quicklink.hyundai.ui.theme.NavyCanvas
-import com.quicklink.hyundai.ui.theme.NavyOutline
-import com.quicklink.hyundai.ui.theme.NavySurface
-import com.quicklink.hyundai.ui.theme.NavySurfaceElevated
+import com.quicklink.hyundai.ui.theme.SurfaceWhite
 import com.quicklink.hyundai.ui.theme.TextPrimary
 import com.quicklink.hyundai.ui.theme.TextSecondary
 
@@ -81,7 +85,7 @@ fun LoginScreen(
             .fillMaxSize()
             .background(
                 Brush.verticalGradient(
-                    colors = listOf(Color(0xFF0D213D), NavyCanvas, NavyCanvas)
+                    colors = listOf(Color(0xFFE7F2FF), CanvasLight, CanvasLight)
                 )
             )
     ) {
@@ -89,28 +93,23 @@ fun LoginScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 24.dp, vertical = 48.dp),
+                .padding(horizontal = 24.dp, vertical = 52.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(8.dp))
 
-            Box(
+            Image(
+                painter = painterResource(id = R.drawable.app_logo),
+                contentDescription = "QuickLink logo",
+                contentScale = ContentScale.Crop,
                 modifier = Modifier
-                    .size(72.dp)
-                    .clip(CircleShape)
-                    .background(IceBlue.copy(alpha = 0.16f))
-                    .border(1.5.dp, IceBlue.copy(alpha = 0.45f), CircleShape),
-                contentAlignment = Alignment.Center
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.DirectionsCar,
-                    contentDescription = null,
-                    tint = IceBlue,
-                    modifier = Modifier.size(38.dp)
-                )
-            }
+                    .size(84.dp)
+                    .shadow(10.dp, RoundedCornerShape(24.dp), ambientColor = BrandBlue.copy(alpha = 0.25f))
+                    .clip(RoundedCornerShape(24.dp))
+                    .border(1.5.dp, Color.White, RoundedCornerShape(24.dp))
+            )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(16.dp))
 
             Text(
                 text = "QuickLink",
@@ -118,41 +117,43 @@ fun LoginScreen(
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
             )
-            Spacer(Modifier.height(6.dp))
+            Spacer(Modifier.height(4.dp))
             Text(
-                text = "1-tap remote start, lock, climate & widgets for Hyundai Blue Link (USA)",
+                text = "1-tap remote start, climate & home screen widgets\nfor Hyundai Blue Link (USA)",
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary
+                color = TextSecondary,
+                textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(26.dp))
 
             Surface(
                 shape = RoundedCornerShape(24.dp),
-                color = NavySurface,
+                color = SurfaceWhite,
+                shadowElevation = 2.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, NavyOutline, RoundedCornerShape(24.dp))
+                    .border(1.dp, BorderLight, RoundedCornerShape(24.dp))
             ) {
                 Column(
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text(
-                        text = "Sign in once — no PIN prompts later",
+                        text = "Sign in once — skip PIN prompts",
                         style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
 
                     val fieldColors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = IceBlue,
-                        unfocusedBorderColor = NavyOutline,
-                        focusedLabelColor = IceBlue,
+                        focusedBorderColor = BrandBlue,
+                        unfocusedBorderColor = BorderLight,
+                        focusedLabelColor = BrandBlue,
                         unfocusedLabelColor = TextSecondary,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
-                        cursorColor = IceBlue
+                        cursorColor = BrandBlue
                     )
 
                     OutlinedTextField(
@@ -208,13 +209,13 @@ fun LoginScreen(
 
                     if (!authError.isNullOrBlank()) {
                         Surface(
-                            color = Crimson.copy(alpha = 0.16f),
+                            color = CrimsonSoft,
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
                                 text = authError,
-                                color = Color(0xFFFCA5A5),
+                                color = Crimson,
                                 style = MaterialTheme.typography.bodySmall,
                                 modifier = Modifier.padding(12.dp)
                             )
@@ -226,8 +227,8 @@ fun LoginScreen(
                         enabled = !isSigningIn && email.isNotBlank() && password.isNotBlank() && pin.length >= 4,
                         shape = RoundedCornerShape(14.dp),
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = IceBlue,
-                            contentColor = Color(0xFF041C2C)
+                            containerColor = BrandBlue,
+                            contentColor = Color.White
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -235,41 +236,46 @@ fun LoginScreen(
                     ) {
                         if (isSigningIn) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(22.dp),
+                                modifier = Modifier.size(20.dp),
                                 strokeWidth = 2.5.dp,
-                                color = Color(0xFF041C2C)
+                                color = Color.White
                             )
                             Spacer(Modifier.width(10.dp))
-                            Text("Connecting...", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Connecting...", fontWeight = FontWeight.Bold, fontSize = 15.sp)
                         } else {
                             Icon(Icons.Rounded.Lock, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Connect to Hyundai Blue Link", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                            Text("Connect to Blue Link", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                         }
                     }
                 }
             }
 
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(14.dp))
 
             OutlinedButton(
                 onClick = onDemoMode,
                 enabled = !isSigningIn,
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = SurfaceWhite,
+                    contentColor = TextPrimary
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(50.dp)
             ) {
-                Text("Try Demo Mode (Test App & Widgets First)", fontWeight = FontWeight.Medium)
+                Text("Try Demo Mode First", fontWeight = FontWeight.SemiBold)
             }
 
-            Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
             Surface(
-                color = NavySurfaceElevated.copy(alpha = 0.7f),
+                color = SurfaceWhite,
                 shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, BorderLight, RoundedCornerShape(16.dp))
             ) {
                 Row(
                     modifier = Modifier.padding(14.dp),
@@ -283,7 +289,7 @@ fun LoginScreen(
                     )
                     Spacer(Modifier.width(10.dp))
                     Text(
-                        text = "Your MyHyundai credentials & PIN stay strictly encrypted on this phone using Android Keystore. QuickLink connects directly to Hyundai USA servers with no middleman.",
+                        text = "Your MyHyundai login & PIN are encrypted on-device with Android Keystore and sent directly to Hyundai USA.",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )

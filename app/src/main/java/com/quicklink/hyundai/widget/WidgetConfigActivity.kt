@@ -2,8 +2,10 @@ package com.quicklink.hyundai.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -31,6 +33,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -47,28 +51,37 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.quicklink.hyundai.data.BlueLinkRepository
+import com.quicklink.hyundai.model.ClimateOptions
 import com.quicklink.hyundai.model.DefaultPresets
 import com.quicklink.hyundai.model.FavoritePreset
 import com.quicklink.hyundai.model.QuickActionType
+import com.quicklink.hyundai.model.SeatLevel
 import com.quicklink.hyundai.model.WidgetConfig
 import com.quicklink.hyundai.model.WidgetKind
 import com.quicklink.hyundai.model.WidgetSlot
-import com.quicklink.hyundai.ui.theme.IceBlue
-import com.quicklink.hyundai.ui.theme.NavyCanvas
-import com.quicklink.hyundai.ui.theme.NavyOutline
-import com.quicklink.hyundai.ui.theme.NavySurface
+import com.quicklink.hyundai.ui.theme.BorderLight
+import com.quicklink.hyundai.ui.theme.BrandBlue
+import com.quicklink.hyundai.ui.theme.CanvasLight
+import com.quicklink.hyundai.ui.theme.ColdAccent
+import com.quicklink.hyundai.ui.theme.HotAccent
 import com.quicklink.hyundai.ui.theme.QuickLinkTheme
+import com.quicklink.hyundai.ui.theme.SurfaceWhite
 import com.quicklink.hyundai.ui.theme.TextPrimary
 import com.quicklink.hyundai.ui.theme.TextSecondary
 import com.quicklink.hyundai.ui.theme.parseHexColor
+import kotlin.math.roundToInt
 
 /**
- * Launched by the Android launcher whenever a user places or reconfigures a QuickLink widget.
+ * Launched by Android when placing or reconfiguring any QuickLink widget from the launcher.
+ * Supports full per-widget temperature (62–82°F) and run timer (1–10 min) setup for Hot & Cold widgets.
  */
 class WidgetConfigActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+        )
 
         setResult(RESULT_CANCELED)
 
@@ -85,6 +98,8 @@ class WidgetConfigActivity : ComponentActivity() {
         val appWidgetManager = AppWidgetManager.getInstance(this)
         val providerInfo = appWidgetManager.getAppWidgetInfo(appWidgetId)
         val kind = when (providerInfo?.provider?.className) {
+            HotStartWidgetProvider::class.java.name -> WidgetKind.CLIMATE_HOT
+            ColdStartWidgetProvider::class.java.name -> WidgetKind.CLIMATE_COLD
             QuickControlBarWidgetProvider::class.java.name -> WidgetKind.CONTROL_BAR
             VehicleDashboardWidgetProvider::class.java.name -> WidgetKind.DASHBOARD_CARD
             else -> WidgetKind.SINGLE_BUTTON
@@ -96,25 +111,43 @@ class WidgetConfigActivity : ComponentActivity() {
 
         setContent {
             QuickLinkTheme {
-                WidgetConfigureScreen(
-                    kind = kind,
-                    initialConfig = existing,
-                    favorites = favorites,
-                    onSave = { finalSlots ->
-                        val config = existing.copy(
-                            appWidgetId = appWidgetId,
-                            kind = kind,
-                            title = repo.getSelectedVehicle()?.nickname ?: "QuickLink",
-                            slots = finalSlots
-                        )
-                        repo.store.saveWidgetConfig(config)
-                        WidgetUpdater.updateWidget(this, appWidgetManager, appWidgetId, kind)
-
-                        val resultValue = Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
-                        setResult(RESULT_OK, resultValue)
-                        finish()
-                    }
-                )
+                if (kind == WidgetKind.CLIMATE_HOT || kind == WidgetKind.CLIMATE_COLD) {
+                    ClimateWidgetConfigureScreen(
+                        isHot = kind == WidgetKind.CLIMATE_HOT,
+                        initialSlot = existing.slots.firstOrNull()
+                            ?: WidgetUpdater.defaultConfig(appWidgetId, kind).slots.first(),
+                        onSave = { slot ->
+                            val config = existing.copy(
+                                appWidgetId = appWidgetId,
+                                kind = kind,
+                                title = slot.customLabel ?: if (kind == WidgetKind.CLIMATE_HOT) "Hot Start" else "Cold Start",
+                                slots = listOf(slot)
+                            )
+                            repo.store.saveWidgetConfig(config)
+                            WidgetUpdater.updateWidget(this, appWidgetManager, appWidgetId, kind)
+                            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+                            finish()
+                        }
+                    )
+                } else {
+                    GeneralWidgetConfigureScreen(
+                        kind = kind,
+                        initialConfig = existing,
+                        favorites = favorites,
+                        onSave = { finalSlots ->
+                            val config = existing.copy(
+                                appWidgetId = appWidgetId,
+                                kind = kind,
+                                title = repo.getSelectedVehicle()?.nickname ?: "QuickLink",
+                                slots = finalSlots
+                            )
+                            repo.store.saveWidgetConfig(config)
+                            WidgetUpdater.updateWidget(this, appWidgetManager, appWidgetId, kind)
+                            setResult(RESULT_OK, Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId))
+                            finish()
+                        }
+                    )
+                }
             }
         }
     }
@@ -122,7 +155,133 @@ class WidgetConfigActivity : ComponentActivity() {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun WidgetConfigureScreen(
+private fun ClimateWidgetConfigureScreen(
+    isHot: Boolean,
+    initialSlot: WidgetSlot,
+    onSave: (WidgetSlot) -> Unit
+) {
+    val baseClimate = initialSlot.customClimate
+        ?: if (isHot) DefaultPresets.hotClimate() else DefaultPresets.coldClimate()
+    val accent = if (isHot) HotAccent else ColdAccent
+
+    var label by remember { mutableStateOf(initialSlot.customLabel ?: if (isHot) "Hot Start" else "Cold Start") }
+    var tempF by remember { mutableIntStateOf(baseClimate.temperatureF) }
+    var duration by remember { mutableIntStateOf(baseClimate.durationMinutes) }
+    var defrost by remember { mutableStateOf(baseClimate.defrost) }
+    var rearHeat by remember { mutableStateOf(baseClimate.rearWindowAndMirrors) }
+    var wheelHeat by remember { mutableStateOf(baseClimate.steeringWheelHeat) }
+    var driverSeat by remember { mutableStateOf(baseClimate.driverSeat) }
+
+    Scaffold(containerColor = CanvasLight) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .verticalScroll(rememberScrollState())
+                .padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                text = if (isHot) "Configure Hot Start Widget" else "Configure Cold Start Widget",
+                style = MaterialTheme.typography.headlineSmall,
+                fontWeight = FontWeight.Bold,
+                color = TextPrimary
+            )
+            Text(
+                text = "Set the default temperature & run timer for this widget. You can also adjust °F and timer directly on the widget anytime.",
+                style = MaterialTheme.typography.bodySmall,
+                color = TextSecondary
+            )
+
+            Surface(
+                shape = RoundedCornerShape(22.dp),
+                color = SurfaceWhite,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, BorderLight, RoundedCornerShape(22.dp))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = { label = it },
+                        label = { Text("Widget Title") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Text("Temperature: ${tempF}°F", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Slider(
+                        value = tempF.toFloat(),
+                        onValueChange = { tempF = it.roundToInt().coerceIn(62, 82) },
+                        valueRange = 62f..82f,
+                        steps = 19,
+                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
+                    )
+
+                    Text("Engine Run Timer: $duration min", color = TextPrimary, fontWeight = FontWeight.Bold)
+                    Slider(
+                        value = duration.toFloat(),
+                        onValueChange = { duration = it.roundToInt().coerceIn(1, 10) },
+                        valueRange = 1f..10f,
+                        steps = 8,
+                        colors = SliderDefaults.colors(thumbColor = accent, activeTrackColor = accent)
+                    )
+
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(selected = defrost, onClick = { defrost = !defrost }, label = { Text("Front Defrost") })
+                        FilterChip(selected = rearHeat, onClick = { rearHeat = !rearHeat }, label = { Text("Rear & Mirrors") })
+                        FilterChip(selected = wheelHeat, onClick = { wheelHeat = !wheelHeat }, label = { Text("Heated Wheel") })
+                    }
+
+                    Text("Driver Seat", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(SeatLevel.OFF, SeatLevel.LOW_COOL, SeatLevel.HIGH_COOL, SeatLevel.LOW_HEAT, SeatLevel.HIGH_HEAT).forEach { lvl ->
+                            FilterChip(
+                                selected = driverSeat == lvl,
+                                onClick = { driverSeat = lvl },
+                                label = { Text(lvl.label, fontSize = 12.sp) }
+                            )
+                        }
+                    }
+                }
+            }
+
+            Button(
+                onClick = {
+                    val climate = ClimateOptions(
+                        temperatureF = tempF,
+                        climateOn = true,
+                        defrost = defrost,
+                        rearWindowAndMirrors = rearHeat,
+                        steeringWheelHeat = wheelHeat,
+                        driverSeat = driverSeat,
+                        passengerSeat = SeatLevel.OFF,
+                        durationMinutes = duration
+                    )
+                    onSave(
+                        WidgetSlot(
+                            actionType = if (isHot) QuickActionType.START_HOT else QuickActionType.START_COLD,
+                            customLabel = label.trim().ifBlank { if (isHot) "Hot Start" else "Cold Start" },
+                            accentHex = if (isHot) "#EA580C" else "#0284C7",
+                            customClimate = climate
+                        )
+                    )
+                },
+                shape = RoundedCornerShape(14.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = accent, contentColor = Color.White),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(54.dp)
+            ) {
+                Text("Save Widget", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GeneralWidgetConfigureScreen(
     kind: WidgetKind,
     initialConfig: WidgetConfig,
     favorites: List<FavoritePreset>,
@@ -141,9 +300,9 @@ private fun WidgetConfigureScreen(
     val slots = remember { mutableStateListOf<WidgetSlot>().apply { addAll(initialSlots) } }
     var activeIndex by remember { mutableIntStateOf(0) }
     var labelInput by remember { mutableStateOf(slots[0].resolveLabel(favorites)) }
-    val colorChoices = listOf("#3B82F6", "#10B981", "#F97316", "#8B5CF6", "#EF4444", "#EAB308", "#0EA5E9")
+    val colorChoices = listOf("#0066FF", "#059669", "#EA580C", "#0284C7", "#7C3AED", "#DC2626", "#D97706")
 
-    Scaffold(containerColor = NavyCanvas) { padding ->
+    Scaffold(containerColor = CanvasLight) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -154,18 +313,13 @@ private fun WidgetConfigureScreen(
         ) {
             Text(
                 text = when (kind) {
-                    WidgetKind.SINGLE_BUTTON -> "Configure 1-Tap Widget"
+                    WidgetKind.SINGLE_BUTTON -> "Configure 1-Tap Button"
                     WidgetKind.CONTROL_BAR -> "Configure Control Bar"
-                    WidgetKind.DASHBOARD_CARD -> "Configure Car Command Card"
+                    else -> "Configure Car Card"
                 },
                 style = MaterialTheme.typography.headlineSmall,
                 fontWeight = FontWeight.Bold,
                 color = TextPrimary
-            )
-            Text(
-                text = "Pick which Hyundai action or Favorite runs when you tap this widget.",
-                style = MaterialTheme.typography.bodySmall,
-                color = TextSecondary
             )
 
             if (!isSingle) {
@@ -186,10 +340,10 @@ private fun WidgetConfigureScreen(
 
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = NavySurface,
+                color = SurfaceWhite,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, NavyOutline, RoundedCornerShape(20.dp))
+                    .border(1.dp, BorderLight, RoundedCornerShape(20.dp))
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     val current = slots[activeIndex]
@@ -206,10 +360,11 @@ private fun WidgetConfigureScreen(
                         listOf(
                             QuickActionType.LOCK,
                             QuickActionType.UNLOCK,
+                            QuickActionType.START_COLD,
+                            QuickActionType.START_HOT,
                             QuickActionType.START_DEFAULT,
                             QuickActionType.STOP_ENGINE,
-                            QuickActionType.HORN_LIGHTS,
-                            QuickActionType.REFRESH
+                            QuickActionType.HORN_LIGHTS
                         ).forEach { action ->
                             FilterChip(
                                 selected = current.actionType == action,
@@ -217,7 +372,12 @@ private fun WidgetConfigureScreen(
                                     slots[activeIndex] = WidgetSlot(
                                         actionType = action,
                                         customLabel = action.defaultLabel,
-                                        accentHex = action.defaultAccentHex
+                                        accentHex = action.defaultAccentHex,
+                                        customClimate = when (action) {
+                                            QuickActionType.START_HOT -> DefaultPresets.hotClimate()
+                                            QuickActionType.START_COLD -> DefaultPresets.coldClimate()
+                                            else -> null
+                                        }
                                     )
                                     labelInput = action.defaultLabel
                                 },
@@ -233,7 +393,8 @@ private fun WidgetConfigureScreen(
                                         actionType = QuickActionType.START_FAVORITE,
                                         favoriteId = fav.id,
                                         customLabel = fav.name,
-                                        accentHex = fav.accentHex
+                                        accentHex = fav.accentHex,
+                                        customClimate = fav.climate
                                     )
                                     labelInput = fav.name
                                 },
@@ -253,7 +414,6 @@ private fun WidgetConfigureScreen(
                         modifier = Modifier.fillMaxWidth()
                     )
 
-                    Text("Accent Color", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         val activeHex = slots[activeIndex].resolveAccentHex(favorites)
                         colorChoices.forEach { hex ->
@@ -264,7 +424,7 @@ private fun WidgetConfigureScreen(
                                     .background(parseHexColor(hex))
                                     .border(
                                         width = if (activeHex.equals(hex, ignoreCase = true)) 3.dp else 0.dp,
-                                        color = if (activeHex.equals(hex, ignoreCase = true)) Color.White else Color.Transparent,
+                                        color = if (activeHex.equals(hex, ignoreCase = true)) TextPrimary else Color.Transparent,
                                         shape = CircleShape
                                     )
                                     .clickable {
@@ -276,12 +436,12 @@ private fun WidgetConfigureScreen(
                 }
             }
 
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(6.dp))
 
             Button(
                 onClick = { onSave(slots.toList()) },
                 shape = RoundedCornerShape(14.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = IceBlue, contentColor = Color(0xFF041C2C)),
+                colors = ButtonDefaults.buttonColors(containerColor = BrandBlue, contentColor = Color.White),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp)

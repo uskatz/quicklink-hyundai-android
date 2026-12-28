@@ -100,7 +100,7 @@ data class ClimateOptions(
     }
 
     fun summary(): String {
-        val parts = mutableListOf("${temperatureF}°F", "${durationMinutes}m")
+        val parts = mutableListOf("${temperatureF}°F", "${durationMinutes} min")
         if (defrost) parts += "Defrost"
         if (rearWindowAndMirrors) parts += "Rear Heat"
         if (steeringWheelHeat) parts += "Wheel"
@@ -115,19 +115,21 @@ data class FavoritePreset(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
     val iconKey: String = "flame", // flame, snowflake, sun, bolt, car
-    val accentHex: String = "#0EA5E9",
+    val accentHex: String = "#0066FF",
     val climate: ClimateOptions = ClimateOptions()
 )
 
 @Serializable
 enum class QuickActionType(val defaultLabel: String, val iconKey: String, val defaultAccentHex: String) {
-    LOCK("Lock", "lock", "#3B82F6"),
-    UNLOCK("Unlock", "unlock", "#10B981"),
-    START_DEFAULT("Start Car", "power", "#F97316"),
-    START_FAVORITE("Favorite", "star", "#8B5CF6"),
-    STOP_ENGINE("Stop Car", "stop", "#EF4444"),
-    HORN_LIGHTS("Horn & Lights", "horn", "#EAB308"),
-    REFRESH("Refresh", "refresh", "#06B6D4")
+    LOCK("Lock", "lock", "#2563EB"),
+    UNLOCK("Unlock", "unlock", "#059669"),
+    START_HOT("Hot Start", "flame", "#EA580C"),
+    START_COLD("Cold Start", "snowflake", "#0284C7"),
+    START_DEFAULT("Start Car", "power", "#0066FF"),
+    START_FAVORITE("Favorite", "star", "#7C3AED"),
+    STOP_ENGINE("Stop", "stop", "#DC2626"),
+    HORN_LIGHTS("Horn & Lights", "horn", "#D97706"),
+    REFRESH("Refresh", "refresh", "#0891B2")
 }
 
 @Serializable
@@ -135,7 +137,8 @@ data class WidgetSlot(
     val actionType: QuickActionType,
     val favoriteId: String? = null,
     val customLabel: String? = null,
-    val accentHex: String? = null
+    val accentHex: String? = null,
+    val customClimate: ClimateOptions? = null
 ) {
     fun resolveLabel(favorites: List<FavoritePreset>): String {
         if (!customLabel.isNullOrBlank()) return customLabel
@@ -152,10 +155,22 @@ data class WidgetSlot(
         }
         return actionType.defaultAccentHex
     }
+
+    fun resolveClimate(defaultOptions: ClimateOptions, favorites: List<FavoritePreset>): ClimateOptions {
+        if (customClimate != null) return customClimate
+        return when (actionType) {
+            QuickActionType.START_HOT -> DefaultPresets.hotClimate()
+            QuickActionType.START_COLD -> DefaultPresets.coldClimate()
+            QuickActionType.START_FAVORITE -> favorites.firstOrNull { it.id == favoriteId }?.climate ?: defaultOptions
+            else -> defaultOptions
+        }
+    }
 }
 
 @Serializable
 enum class WidgetKind {
+    CLIMATE_HOT,
+    CLIMATE_COLD,
     SINGLE_BUTTON,
     CONTROL_BAR,
     DASHBOARD_CARD
@@ -189,52 +204,51 @@ enum class ActionPollStatus {
 }
 
 object DefaultPresets {
+    fun hotClimate(tempF: Int = 78, durationMinutes: Int = 10): ClimateOptions = ClimateOptions(
+        temperatureF = tempF.coerceIn(62, 82),
+        climateOn = true,
+        defrost = true,
+        rearWindowAndMirrors = true,
+        steeringWheelHeat = true,
+        driverSeat = SeatLevel.HIGH_HEAT,
+        passengerSeat = SeatLevel.OFF,
+        durationMinutes = durationMinutes.coerceIn(1, 10)
+    )
+
+    fun coldClimate(tempF: Int = 64, durationMinutes: Int = 10): ClimateOptions = ClimateOptions(
+        temperatureF = tempF.coerceIn(62, 82),
+        climateOn = true,
+        defrost = false,
+        rearWindowAndMirrors = false,
+        steeringWheelHeat = false,
+        driverSeat = SeatLevel.HIGH_COOL,
+        passengerSeat = SeatLevel.OFF,
+        durationMinutes = durationMinutes.coerceIn(1, 10)
+    )
+
     fun initialFavorites(): List<FavoritePreset> = listOf(
         FavoritePreset(
-            id = "preset-winter",
-            name = "Winter Warm-Up",
+            id = "preset-hot",
+            name = "Hot Start",
             iconKey = "flame",
-            accentHex = "#F97316",
-            climate = ClimateOptions(
-                temperatureF = 76,
-                climateOn = true,
-                defrost = true,
-                rearWindowAndMirrors = true,
-                steeringWheelHeat = true,
-                driverSeat = SeatLevel.HIGH_HEAT,
-                passengerSeat = SeatLevel.OFF,
-                durationMinutes = 10
-            )
+            accentHex = "#EA580C",
+            climate = hotClimate()
         ),
         FavoritePreset(
-            id = "preset-summer",
-            name = "Summer Cool",
+            id = "preset-cold",
+            name = "Cold Start",
             iconKey = "snowflake",
-            accentHex = "#0EA5E9",
-            climate = ClimateOptions(
-                temperatureF = 64,
-                climateOn = true,
-                defrost = false,
-                rearWindowAndMirrors = false,
-                steeringWheelHeat = false,
-                driverSeat = SeatLevel.HIGH_COOL,
-                passengerSeat = SeatLevel.OFF,
-                durationMinutes = 10
-            )
+            accentHex = "#0284C7",
+            climate = coldClimate()
         ),
         FavoritePreset(
             id = "preset-quick",
             name = "Quick Start",
             iconKey = "bolt",
-            accentHex = "#10B981",
+            accentHex = "#059669",
             climate = ClimateOptions(
                 temperatureF = 72,
                 climateOn = true,
-                defrost = false,
-                rearWindowAndMirrors = false,
-                steeringWheelHeat = false,
-                driverSeat = SeatLevel.OFF,
-                passengerSeat = SeatLevel.OFF,
                 durationMinutes = 10
             )
         )

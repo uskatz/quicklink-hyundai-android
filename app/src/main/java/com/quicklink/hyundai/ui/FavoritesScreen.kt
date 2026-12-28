@@ -8,46 +8,26 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.AcUnit
-import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Bolt
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsCar
-import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -56,7 +36,6 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -67,16 +46,10 @@ import androidx.compose.ui.unit.sp
 import com.quicklink.hyundai.model.ClimateOptions
 import com.quicklink.hyundai.model.FavoritePreset
 import com.quicklink.hyundai.model.SeatLevel
-import com.quicklink.hyundai.ui.theme.AmberWarm
-import com.quicklink.hyundai.ui.theme.Crimson
-import com.quicklink.hyundai.ui.theme.Emerald
-import com.quicklink.hyundai.ui.theme.IceBlue
-import com.quicklink.hyundai.ui.theme.NavyOutline
-import com.quicklink.hyundai.ui.theme.NavySurface
-import com.quicklink.hyundai.ui.theme.NavySurfaceElevated
+import com.quicklink.hyundai.ui.theme.BrandBlue
+import com.quicklink.hyundai.ui.theme.SurfaceWhite
 import com.quicklink.hyundai.ui.theme.TextPrimary
 import com.quicklink.hyundai.ui.theme.TextSecondary
-import com.quicklink.hyundai.ui.theme.VioletAccent
 import com.quicklink.hyundai.ui.theme.parseHexColor
 import kotlin.math.roundToInt
 
@@ -86,209 +59,6 @@ fun favoriteIcon(iconKey: String): ImageVector = when (iconKey) {
     "sun" -> Icons.Rounded.WbSunny
     "bolt" -> Icons.Rounded.Bolt
     else -> Icons.Rounded.DirectionsCar
-}
-
-@Composable
-fun FavoritesScreen(
-    favorites: List<FavoritePreset>,
-    activeCommandId: String?,
-    onRunFavorite: (FavoritePreset) -> Unit,
-    onSaveFavorite: (FavoritePreset) -> Unit,
-    onDeleteFavorite: (String) -> Unit,
-    onPinFavoriteWidget: (FavoritePreset) -> Unit
-) {
-    var editingPreset by remember { mutableStateOf<FavoritePreset?>(null) }
-    var creatingNew by remember { mutableStateOf(false) }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column {
-                    Text(
-                        text = "Favorites",
-                        style = MaterialTheme.typography.headlineSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    Text(
-                        text = "1-tap remote start presets & home screen buttons",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
-                }
-                Button(
-                    onClick = { creatingNew = true },
-                    shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = IceBlue,
-                        contentColor = Color(0xFF041C2C)
-                    ),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("New", fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-
-        if (favorites.isEmpty()) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = NavySurface,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .border(1.dp, NavyOutline, RoundedCornerShape(20.dp))
-                ) {
-                    Column(
-                        modifier = Modifier.padding(24.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text("No favorites yet", color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            "Create a preset like \"Winter Warm-Up\" or \"Summer Cool\" for 1-tap start.",
-                            color = TextSecondary,
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                }
-            }
-        }
-
-        items(favorites, key = { it.id }) { preset ->
-            val accent = parseHexColor(preset.accentHex)
-            val isRunningThis = activeCommandId == "fav:${preset.id}"
-
-            Surface(
-                shape = RoundedCornerShape(20.dp),
-                color = NavySurface,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, accent.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
-            ) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(accent.copy(alpha = 0.18f)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = favoriteIcon(preset.iconKey),
-                                contentDescription = null,
-                                tint = accent,
-                                modifier = Modifier.size(24.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = preset.name,
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = TextPrimary
-                            )
-                            Text(
-                                text = preset.climate.summary(),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary
-                            )
-                        }
-                        IconButton(onClick = { editingPreset = preset }) {
-                            Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = TextSecondary)
-                        }
-                        IconButton(onClick = { onDeleteFavorite(preset.id) }) {
-                            Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = Crimson.copy(alpha = 0.85f))
-                        }
-                    }
-
-                    Spacer(Modifier.height(12.dp))
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Button(
-                            onClick = { onRunFavorite(preset) },
-                            enabled = activeCommandId == null,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = accent,
-                                contentColor = Color(0xFF041422)
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            if (isRunningThis) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(18.dp),
-                                    strokeWidth = 2.dp,
-                                    color = Color(0xFF041422)
-                                )
-                                Spacer(Modifier.width(8.dp))
-                                Text("Starting...", fontWeight = FontWeight.Bold)
-                            } else {
-                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                                Spacer(Modifier.width(4.dp))
-                                Text("Start Now", fontWeight = FontWeight.Bold)
-                            }
-                        }
-
-                        OutlinedButton(
-                            onClick = { onPinFavoriteWidget(preset) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = ButtonDefaults.outlinedButtonColors(contentColor = TextPrimary),
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.AddToHomeScreen, contentDescription = null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Widget")
-                        }
-                    }
-                }
-            }
-        }
-
-        item { Spacer(Modifier.height(80.dp)) }
-    }
-
-    if (creatingNew) {
-        FavoriteEditorDialog(
-            initial = FavoritePreset(name = "", climate = ClimateOptions()),
-            isNew = true,
-            onDismiss = { creatingNew = false },
-            onSave = {
-                onSaveFavorite(it)
-                creatingNew = false
-            }
-        )
-    }
-
-    editingPreset?.let { preset ->
-        FavoriteEditorDialog(
-            initial = preset,
-            isNew = false,
-            onDismiss = { editingPreset = null },
-            onSave = {
-                onSaveFavorite(it)
-                editingPreset = null
-            }
-        )
-    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -310,15 +80,15 @@ fun FavoriteEditorDialog(
     var driverSeat by remember { mutableStateOf(initial.climate.driverSeat) }
     var passengerSeat by remember { mutableStateOf(initial.climate.passengerSeat) }
 
-    val colorChoices = listOf("#F97316", "#0EA5E9", "#10B981", "#8B5CF6", "#EAB308", "#EF4444")
-    val iconChoices = listOf("flame" to "Heat", "snowflake" to "Cool", "bolt" to "Quick", "sun" to "Warm", "car" to "Car")
+    val colorChoices = listOf("#EA580C", "#0284C7", "#059669", "#0066FF", "#7C3AED", "#DC2626")
+    val iconChoices = listOf("flame" to "Hot", "snowflake" to "Cold", "bolt" to "Quick", "sun" to "Warm", "car" to "Car")
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = NavySurface,
+        containerColor = SurfaceWhite,
         title = {
             Text(
-                text = if (isNew) "New Favorite Preset" else "Edit Favorite",
+                text = if (isNew) "New Favorite" else "Edit Favorite",
                 color = TextPrimary,
                 fontWeight = FontWeight.Bold
             )
@@ -333,8 +103,8 @@ fun FavoriteEditorDialog(
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
-                    label = { Text("Preset Name") },
-                    placeholder = { Text("e.g. Morning Warm-Up") },
+                    label = { Text("Name") },
+                    placeholder = { Text("e.g. Hot Morning or Cold AC") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -345,21 +115,21 @@ fun FavoriteEditorDialog(
                     onValueChange = { tempF = it.roundToInt() },
                     valueRange = 62f..82f,
                     steps = 19,
-                    colors = SliderDefaults.colors(thumbColor = IceBlue, activeTrackColor = IceBlue)
+                    colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue)
                 )
 
-                Text("Engine Run Time", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                Text("Run Time: $duration min", color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(5, 10).forEach { mins ->
+                    listOf(3, 5, 8, 10).forEach { mins ->
                         FilterChip(
                             selected = duration == mins,
                             onClick = { duration = mins },
-                            label = { Text("$mins min") }
+                            label = { Text("${mins}m") }
                         )
                     }
                 }
 
-                Text("Climate Toggles", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                Text("Climate Options", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     FilterChip(
                         selected = defrost,
@@ -374,7 +144,7 @@ fun FavoriteEditorDialog(
                     FilterChip(
                         selected = wheelHeat,
                         onClick = { wheelHeat = !wheelHeat },
-                        label = { Text("Steering Wheel") }
+                        label = { Text("Heated Wheel") }
                     )
                 }
 
@@ -400,16 +170,13 @@ fun FavoriteEditorDialog(
                     }
                 }
 
-                Text("Icon & Color", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
+                Text("Style", color = TextSecondary, style = MaterialTheme.typography.labelMedium)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     iconChoices.forEach { (key, label) ->
                         FilterChip(
                             selected = iconKey == key,
                             onClick = { iconKey = key },
-                            label = { Text(label, fontSize = 12.sp) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = NavySurfaceElevated
-                            )
+                            label = { Text(label, fontSize = 12.sp) }
                         )
                     }
                 }
@@ -422,8 +189,8 @@ fun FavoriteEditorDialog(
                                 .clip(CircleShape)
                                 .background(c)
                                 .border(
-                                    width = if (accentHex == hex) 3.dp else 0.dp,
-                                    color = if (accentHex == hex) Color.White else Color.Transparent,
+                                    width = if (accentHex.equals(hex, ignoreCase = true)) 3.dp else 0.dp,
+                                    color = if (accentHex.equals(hex, ignoreCase = true)) TextPrimary else Color.Transparent,
                                     shape = CircleShape
                                 )
                                 .clickable { accentHex = hex }
@@ -454,7 +221,7 @@ fun FavoriteEditorDialog(
                         )
                     )
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = IceBlue, contentColor = Color(0xFF041C2C))
+                colors = ButtonDefaults.buttonColors(containerColor = BrandBlue, contentColor = Color.White)
             ) {
                 Text("Save", fontWeight = FontWeight.Bold)
             }

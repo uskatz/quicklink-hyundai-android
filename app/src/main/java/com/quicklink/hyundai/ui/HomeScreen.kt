@@ -1,5 +1,6 @@
 package com.quicklink.hyundai.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,28 +19,30 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DirectionsCar
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.LocalGasStation
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.LockOpen
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.PowerSettingsNew
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Remove
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StopCircle
 import androidx.compose.material.icons.rounded.Thermostat
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -70,26 +73,35 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.quicklink.hyundai.R
+import com.quicklink.hyundai.model.ClimateOptions
 import com.quicklink.hyundai.model.FavoritePreset
 import com.quicklink.hyundai.model.QuickActionType
 import com.quicklink.hyundai.model.SeatLevel
 import com.quicklink.hyundai.model.WidgetConfig
 import com.quicklink.hyundai.model.WidgetKind
 import com.quicklink.hyundai.model.WidgetSlot
-import com.quicklink.hyundai.ui.theme.AmberWarm
+import com.quicklink.hyundai.ui.theme.BorderLight
+import com.quicklink.hyundai.ui.theme.BrandBlue
+import com.quicklink.hyundai.ui.theme.BrandBlueSoft
+import com.quicklink.hyundai.ui.theme.CanvasLight
+import com.quicklink.hyundai.ui.theme.ColdAccent
+import com.quicklink.hyundai.ui.theme.ColdSoft
 import com.quicklink.hyundai.ui.theme.Crimson
-import com.quicklink.hyundai.ui.theme.ElectricBlue
+import com.quicklink.hyundai.ui.theme.CrimsonSoft
 import com.quicklink.hyundai.ui.theme.Emerald
+import com.quicklink.hyundai.ui.theme.EmeraldSoft
 import com.quicklink.hyundai.ui.theme.GoldAccent
-import com.quicklink.hyundai.ui.theme.IceBlue
-import com.quicklink.hyundai.ui.theme.NavyCanvas
-import com.quicklink.hyundai.ui.theme.NavyOutline
-import com.quicklink.hyundai.ui.theme.NavySurface
-import com.quicklink.hyundai.ui.theme.NavySurfaceElevated
+import com.quicklink.hyundai.ui.theme.HotAccent
+import com.quicklink.hyundai.ui.theme.HotSoft
+import com.quicklink.hyundai.ui.theme.SurfaceSubtle
+import com.quicklink.hyundai.ui.theme.SurfaceWhite
 import com.quicklink.hyundai.ui.theme.TextPrimary
 import com.quicklink.hyundai.ui.theme.TextSecondary
 import com.quicklink.hyundai.ui.theme.parseHexColor
@@ -106,49 +118,45 @@ fun HomeScreen(
     onStopCar: () -> Unit,
     onHornLights: () -> Unit,
     onRunFavorite: (FavoritePreset) -> Unit,
-    onUpdateClimate: ((com.quicklink.hyundai.model.ClimateOptions) -> com.quicklink.hyundai.model.ClimateOptions) -> Unit,
+    onUpdateClimate: ((ClimateOptions) -> ClimateOptions) -> Unit,
     onSaveFavorite: (FavoritePreset) -> Unit,
     onDeleteFavorite: (String) -> Unit,
     onRequestPinWidget: (WidgetConfig) -> Unit,
     onSignOut: () -> Unit
 ) {
+    // Simple 2-tab navigation: 0 = My Car, 1 = Widgets
     var selectedTab by remember { mutableIntStateOf(0) }
     var showSettingsDialog by remember { mutableStateOf(false) }
-    var showSaveCurrentAsFavorite by remember { mutableStateOf(false) }
+    var editingFavorite by remember { mutableStateOf<FavoritePreset?>(null) }
+    var creatingFavorite by remember { mutableStateOf(false) }
 
     Scaffold(
-        containerColor = NavyCanvas,
+        containerColor = CanvasLight,
         bottomBar = {
             NavigationBar(
-                containerColor = NavySurface,
-                tonalElevation = 0.dp
+                containerColor = SurfaceWhite,
+                tonalElevation = 0.dp,
+                modifier = Modifier.border(0.5.dp, BorderLight)
             ) {
                 val navColors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = IceBlue,
-                    selectedTextColor = IceBlue,
-                    indicatorColor = IceBlue.copy(alpha = 0.16f),
+                    selectedIconColor = BrandBlue,
+                    selectedTextColor = BrandBlue,
+                    indicatorColor = BrandBlueSoft,
                     unselectedIconColor = TextSecondary,
                     unselectedTextColor = TextSecondary
                 )
                 NavigationBarItem(
                     selected = selectedTab == 0,
                     onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Rounded.DirectionsCar, contentDescription = "Controls") },
-                    label = { Text("Controls") },
+                    icon = { Icon(Icons.Rounded.DirectionsCar, contentDescription = "My Car") },
+                    label = { Text("My Car", fontWeight = FontWeight.SemiBold) },
                     colors = navColors
                 )
                 NavigationBarItem(
                     selected = selectedTab == 1,
                     onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Rounded.Star, contentDescription = "Favorites") },
-                    label = { Text("Favorites") },
-                    colors = navColors
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
                     icon = { Icon(Icons.Rounded.Widgets, contentDescription = "Widgets") },
-                    label = { Text("Widgets") },
+                    label = { Text("Widgets", fontWeight = FontWeight.SemiBold) },
                     colors = navColors
                 )
             }
@@ -159,7 +167,7 @@ fun HomeScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Top bar
+            // Crisp light header
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -167,40 +175,54 @@ fun HomeScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = state.selectedVehicle?.nickname ?: "QuickLink",
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = TextPrimary,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (state.isDemoMode) {
-                            Spacer(Modifier.width(8.dp))
-                            Surface(
-                                color = AmberWarm.copy(alpha = 0.2f),
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Text(
-                                    text = "DEMO",
-                                    color = AmberWarm,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Image(
+                        painter = painterResource(id = R.drawable.app_logo),
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(1.dp, BorderLight, RoundedCornerShape(12.dp))
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = state.selectedVehicle?.nickname ?: "QuickLink",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = TextPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (state.isDemoMode) {
+                                Spacer(Modifier.width(6.dp))
+                                Surface(
+                                    color = HotSoft,
+                                    shape = RoundedCornerShape(6.dp)
+                                ) {
+                                    Text(
+                                        text = "DEMO",
+                                        color = HotAccent,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    )
+                                }
                             }
                         }
+                        Text(
+                            text = state.selectedVehicle?.let { v ->
+                                "${v.modelCode.ifBlank { "Hyundai" }} • ...${v.vin.takeLast(6)}"
+                            } ?: "Hyundai Blue Link",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
                     }
-                    Text(
-                        text = state.selectedVehicle?.let { v ->
-                            val suffix = v.vin.takeLast(6)
-                            "${v.modelCode.ifBlank { "Hyundai" }} • VIN ...$suffix"
-                        } ?: "Hyundai Blue Link USA",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextSecondary
-                    )
                 }
 
                 IconButton(
@@ -209,12 +231,12 @@ fun HomeScreen(
                 ) {
                     if (state.isRefreshingStatus) {
                         CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(18.dp),
                             strokeWidth = 2.dp,
-                            color = IceBlue
+                            color = BrandBlue
                         )
                     } else {
-                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh car", tint = IceBlue)
+                        Icon(Icons.Rounded.Refresh, contentDescription = "Refresh car", tint = BrandBlue)
                     }
                 }
 
@@ -223,20 +245,20 @@ fun HomeScreen(
                 }
             }
 
-            // Live command / feedback banner
+            // Clean status/feedback banner
             val activeLabel = state.activeCommandLabel
             val bannerText = activeLabel ?: state.bannerMessage
             if (!bannerText.isNullOrBlank()) {
                 val isBusy = activeLabel != null
                 val bgColor = when {
-                    isBusy -> IceBlue.copy(alpha = 0.16f)
-                    state.bannerIsError -> Crimson.copy(alpha = 0.18f)
-                    else -> Emerald.copy(alpha = 0.18f)
+                    isBusy -> BrandBlueSoft
+                    state.bannerIsError -> CrimsonSoft
+                    else -> EmeraldSoft
                 }
                 val fgColor = when {
-                    isBusy -> IceBlue
-                    state.bannerIsError -> Color(0xFFFCA5A5)
-                    else -> Color(0xFF6EE7B7)
+                    isBusy -> BrandBlue
+                    state.bannerIsError -> Crimson
+                    else -> Emerald
                 }
                 Surface(
                     color = bgColor,
@@ -274,9 +296,8 @@ fun HomeScreen(
                 }
             }
 
-            // Tab body
             when (selectedTab) {
-                0 -> ControlsDashboardTab(
+                0 -> MyCarTab(
                     state = state,
                     onLock = onLock,
                     onUnlock = onUnlock,
@@ -285,36 +306,32 @@ fun HomeScreen(
                     onHornLights = onHornLights,
                     onRunFavorite = onRunFavorite,
                     onUpdateClimate = onUpdateClimate,
-                    onSaveCurrentAsFavorite = { showSaveCurrentAsFavorite = true },
-                    onOpenWidgetsTab = { selectedTab = 2 }
-                )
-
-                1 -> FavoritesScreen(
-                    favorites = state.favorites,
-                    activeCommandId = state.activeCommandId,
-                    onRunFavorite = onRunFavorite,
-                    onSaveFavorite = onSaveFavorite,
+                    onNewFavorite = { creatingFavorite = true },
+                    onEditFavorite = { editingFavorite = it },
                     onDeleteFavorite = onDeleteFavorite,
                     onPinFavoriteWidget = { preset ->
+                        val isCold = preset.climate.temperatureF <= 69 || preset.iconKey == "snowflake"
                         onRequestPinWidget(
                             WidgetConfig(
                                 appWidgetId = -1,
-                                kind = WidgetKind.SINGLE_BUTTON,
+                                kind = if (isCold) WidgetKind.CLIMATE_COLD else WidgetKind.CLIMATE_HOT,
                                 title = preset.name,
                                 slots = listOf(
                                     WidgetSlot(
-                                        actionType = QuickActionType.START_FAVORITE,
+                                        actionType = if (isCold) QuickActionType.START_COLD else QuickActionType.START_HOT,
                                         favoriteId = preset.id,
                                         customLabel = preset.name,
-                                        accentHex = preset.accentHex
+                                        accentHex = preset.accentHex,
+                                        customClimate = preset.climate
                                     )
                                 )
                             )
                         )
-                    }
+                    },
+                    onOpenWidgetsTab = { selectedTab = 1 }
                 )
 
-                2 -> WidgetStudioScreen(
+                1 -> WidgetStudioScreen(
                     vehicle = state.selectedVehicle,
                     status = state.status,
                     favorites = state.favorites,
@@ -324,17 +341,31 @@ fun HomeScreen(
         }
     }
 
-    if (showSaveCurrentAsFavorite) {
+    if (creatingFavorite) {
         FavoriteEditorDialog(
             initial = FavoritePreset(
-                name = "${state.climateOptions.temperatureF}°F Preset",
+                name = "",
+                iconKey = if (state.climateOptions.temperatureF <= 69) "snowflake" else "flame",
+                accentHex = if (state.climateOptions.temperatureF <= 69) "#0284C7" else "#EA580C",
                 climate = state.climateOptions
             ),
             isNew = true,
-            onDismiss = { showSaveCurrentAsFavorite = false },
-            onSave = { preset ->
-                onSaveFavorite(preset)
-                showSaveCurrentAsFavorite = false
+            onDismiss = { creatingFavorite = false },
+            onSave = {
+                onSaveFavorite(it)
+                creatingFavorite = false
+            }
+        )
+    }
+
+    editingFavorite?.let { preset ->
+        FavoriteEditorDialog(
+            initial = preset,
+            isNew = false,
+            onDismiss = { editingFavorite = null },
+            onSave = {
+                onSaveFavorite(it)
+                editingFavorite = null
             }
         )
     }
@@ -342,7 +373,7 @@ fun HomeScreen(
     if (showSettingsDialog) {
         AlertDialog(
             onDismissRequest = { showSettingsDialog = false },
-            containerColor = NavySurface,
+            containerColor = SurfaceWhite,
             title = { Text("Account & Vehicle", color = TextPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -352,7 +383,7 @@ fun HomeScreen(
                             val isSelected = v.regId == state.selectedVehicle?.regId
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
-                                color = if (isSelected) IceBlue.copy(alpha = 0.16f) else NavySurfaceElevated,
+                                color = if (isSelected) BrandBlueSoft else SurfaceSubtle,
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
@@ -364,7 +395,7 @@ fun HomeScreen(
                                     modifier = Modifier.padding(12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Rounded.DirectionsCar, null, tint = if (isSelected) IceBlue else TextSecondary)
+                                    Icon(Icons.Rounded.DirectionsCar, null, tint = if (isSelected) BrandBlue else TextSecondary)
                                     Spacer(Modifier.width(10.dp))
                                     Column {
                                         Text(v.nickname, color = TextPrimary, fontWeight = FontWeight.SemiBold)
@@ -377,9 +408,9 @@ fun HomeScreen(
 
                     Text(
                         text = if (state.isDemoMode) {
-                            "You are currently in Demo Mode. Sign out to connect your real MyHyundai USA account."
+                            "Demo Mode is active. Sign out whenever you're ready to connect your real MyHyundai account."
                         } else {
-                            "Connected to Hyundai Blue Link USA. Credentials and PIN are encrypted locally via Android Keystore."
+                            "Connected to Hyundai Blue Link USA. Credentials & PIN are encrypted on this phone."
                         },
                         color = TextSecondary,
                         style = MaterialTheme.typography.bodySmall
@@ -410,7 +441,7 @@ fun HomeScreen(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ControlsDashboardTab(
+private fun MyCarTab(
     state: MainUiState,
     onLock: () -> Unit,
     onUnlock: () -> Unit,
@@ -418,57 +449,57 @@ private fun ControlsDashboardTab(
     onStopCar: () -> Unit,
     onHornLights: () -> Unit,
     onRunFavorite: (FavoritePreset) -> Unit,
-    onUpdateClimate: ((com.quicklink.hyundai.model.ClimateOptions) -> com.quicklink.hyundai.model.ClimateOptions) -> Unit,
-    onSaveCurrentAsFavorite: () -> Unit,
+    onUpdateClimate: ((ClimateOptions) -> ClimateOptions) -> Unit,
+    onNewFavorite: () -> Unit,
+    onEditFavorite: (FavoritePreset) -> Unit,
+    onDeleteFavorite: (String) -> Unit,
+    onPinFavoriteWidget: (FavoritePreset) -> Unit,
     onOpenWidgetsTab: () -> Unit
 ) {
     val status = state.status
     val climate = state.climateOptions
     val busy = state.activeCommandId != null
+    val isHotTemp = climate.temperatureF >= 72
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // 1. Live Status Strip
+        // 1. Compact Light Status Bar
         item {
             Surface(
                 shape = RoundedCornerShape(20.dp),
-                color = NavySurface,
+                color = SurfaceWhite,
+                shadowElevation = 1.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, NavyOutline, RoundedCornerShape(20.dp))
+                    .border(1.dp, BorderLight, RoundedCornerShape(20.dp))
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(14.dp),
+                        .padding(vertical = 14.dp, horizontal = 10.dp),
                     horizontalArrangement = Arrangement.SpaceEvenly
                 ) {
                     val lockedText = when (status?.isLocked) {
                         true -> "Locked"
                         false -> "Unlocked"
-                        null -> "Unknown"
+                        null -> "Ready"
                     }
-                    val lockedColor = when (status?.isLocked) {
-                        true -> ElectricBlue
-                        false -> Emerald
-                        null -> TextSecondary
-                    }
-                    StatusPill(
+                    StatusBadge(
                         icon = if (status?.isLocked == false) Icons.Rounded.LockOpen else Icons.Rounded.Lock,
                         label = "Doors",
                         value = lockedText,
-                        tint = lockedColor
+                        tint = if (status?.isLocked == false) Emerald else BrandBlue
                     )
 
-                    val engineOn = status?.engineRunning == true
-                    StatusPill(
+                    val running = status?.engineRunning == true
+                    StatusBadge(
                         icon = Icons.Rounded.PowerSettingsNew,
                         label = "Engine",
-                        value = if (engineOn) "Running" else "Off",
-                        tint = if (engineOn) AmberWarm else TextSecondary
+                        value = if (running) "Running" else "Off",
+                        tint = if (running) HotAccent else TextSecondary
                     )
 
                     val fuelText = when {
@@ -476,38 +507,40 @@ private fun ControlsDashboardTab(
                         status?.fuelLevelPercent != null -> "${status.fuelLevelPercent}%"
                         else -> "—"
                     }
-                    StatusPill(
+                    StatusBadge(
                         icon = Icons.Rounded.LocalGasStation,
                         label = "Fuel",
                         value = fuelText,
-                        tint = IceBlue
+                        tint = ColdAccent
                     )
                 }
             }
         }
 
-        // 2. Big 1-Tap Core Controls (2x2 Grid)
+        // 2. Simple 2x2 Big Action Grid
         item {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    BigActionCard(
+                    LightActionTile(
                         title = "Start Car",
                         subtitle = "${climate.temperatureF}°F • ${climate.durationMinutes} min",
                         icon = Icons.Rounded.PowerSettingsNew,
-                        accent = AmberWarm,
+                        accent = if (isHotTemp) HotAccent else ColdAccent,
+                        softBg = if (isHotTemp) HotSoft else ColdSoft,
                         enabled = !busy,
                         isLoading = state.activeCommandId == "start",
                         onClick = onStartCar,
                         modifier = Modifier.weight(1f)
                     )
-                    BigActionCard(
+                    LightActionTile(
                         title = "Stop Car",
                         subtitle = "Turn off engine",
                         icon = Icons.Rounded.StopCircle,
                         accent = Crimson,
+                        softBg = CrimsonSoft,
                         enabled = !busy,
                         isLoading = state.activeCommandId == "stop",
                         onClick = onStopCar,
@@ -518,21 +551,23 @@ private fun ControlsDashboardTab(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    BigActionCard(
+                    LightActionTile(
                         title = "Lock",
                         subtitle = "Secure doors",
                         icon = Icons.Rounded.Lock,
-                        accent = ElectricBlue,
+                        accent = BrandBlue,
+                        softBg = BrandBlueSoft,
                         enabled = !busy,
                         isLoading = state.activeCommandId == "lock",
                         onClick = onLock,
                         modifier = Modifier.weight(1f)
                     )
-                    BigActionCard(
+                    LightActionTile(
                         title = "Unlock",
                         subtitle = "Open doors",
                         icon = Icons.Rounded.LockOpen,
                         accent = Emerald,
+                        softBg = EmeraldSoft,
                         enabled = !busy,
                         isLoading = state.activeCommandId == "unlock",
                         onClick = onUnlock,
@@ -542,85 +577,15 @@ private fun ControlsDashboardTab(
             }
         }
 
-        // 3. Favorites 1-Tap Strip
-        if (state.favorites.isNotEmpty()) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Quick Favorites",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = TextPrimary
-                    )
-                    LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        items(state.favorites, key = { it.id }) { preset ->
-                            val accent = parseHexColor(preset.accentHex)
-                            val isRunning = state.activeCommandId == "fav:${preset.id}"
-                            Surface(
-                                shape = RoundedCornerShape(18.dp),
-                                color = NavySurface,
-                                modifier = Modifier
-                                    .width(156.dp)
-                                    .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
-                                    .clickable(enabled = !busy) { onRunFavorite(preset) }
-                            ) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = favoriteIcon(preset.iconKey),
-                                            contentDescription = null,
-                                            tint = accent,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                        if (isRunning) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(16.dp),
-                                                strokeWidth = 2.dp,
-                                                color = accent
-                                            )
-                                        } else {
-                                            Text(
-                                                text = "${preset.climate.temperatureF}°F",
-                                                color = accent,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.sp
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.height(10.dp))
-                                    Text(
-                                        text = preset.name,
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 14.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        text = "${preset.climate.durationMinutes} min start",
-                                        color = TextSecondary,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 4. Temperature & Climate Control Card
+        // 3. Clean Temperature & Timing Card
         item {
             Surface(
                 shape = RoundedCornerShape(22.dp),
-                color = NavySurface,
+                color = SurfaceWhite,
+                shadowElevation = 1.dp,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .border(1.dp, NavyOutline, RoundedCornerShape(22.dp))
+                    .border(1.dp, BorderLight, RoundedCornerShape(22.dp))
             ) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -632,23 +597,32 @@ private fun ControlsDashboardTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(Icons.Rounded.Thermostat, null, tint = IceBlue, modifier = Modifier.size(22.dp))
+                            Icon(
+                                Icons.Rounded.Thermostat,
+                                null,
+                                tint = if (isHotTemp) HotAccent else ColdAccent,
+                                modifier = Modifier.size(20.dp)
+                            )
                             Spacer(Modifier.width(6.dp))
                             Text(
-                                text = "Cabin Temperature",
+                                text = "Temperature & Timer",
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.Bold,
                                 color = TextPrimary
                             )
                         }
-                        TextButton(onClick = onSaveCurrentAsFavorite) {
-                            Icon(Icons.Rounded.BookmarkAdd, null, tint = IceBlue, modifier = Modifier.size(16.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.Timer, null, tint = TextSecondary, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text("Save Favorite", color = IceBlue, fontSize = 13.sp)
+                            Text(
+                                text = "${climate.durationMinutes} min",
+                                color = BrandBlue,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 13.sp
+                            )
                         }
                     }
 
-                    // Big temperature stepper
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -659,24 +633,24 @@ private fun ControlsDashboardTab(
                                 onUpdateClimate { it.copy(temperatureF = (it.temperatureF - 1).coerceIn(62, 82)) }
                             },
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(NavySurfaceElevated)
+                                .background(ColdSoft)
                         ) {
-                            Icon(Icons.Rounded.Remove, contentDescription = "Cooler", tint = IceBlue)
+                            Icon(Icons.Rounded.Remove, contentDescription = "Cooler", tint = ColdAccent)
                         }
 
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
                                 text = "${climate.temperatureF}°F",
-                                fontSize = 38.sp,
+                                fontSize = 36.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary
                             )
                             Text(
                                 text = when {
-                                    climate.temperatureF <= 66 -> "Cool cabin"
-                                    climate.temperatureF >= 75 -> "Warm cabin"
+                                    climate.temperatureF <= 67 -> "Cold A/C"
+                                    climate.temperatureF >= 75 -> "Warm Heat"
                                     else -> "Comfortable"
                                 },
                                 color = TextSecondary,
@@ -689,25 +663,25 @@ private fun ControlsDashboardTab(
                                 onUpdateClimate { it.copy(temperatureF = (it.temperatureF + 1).coerceIn(62, 82)) }
                             },
                             modifier = Modifier
-                                .size(46.dp)
+                                .size(44.dp)
                                 .clip(CircleShape)
-                                .background(NavySurfaceElevated)
+                                .background(HotSoft)
                         ) {
-                            Icon(Icons.Rounded.Add, contentDescription = "Warmer", tint = AmberWarm)
+                            Icon(Icons.Rounded.Add, contentDescription = "Warmer", tint = HotAccent)
                         }
                     }
 
                     Slider(
                         value = climate.temperatureF.toFloat(),
-                        onValueChange = { value ->
-                            onUpdateClimate { it.copy(temperatureF = value.roundToInt().coerceIn(62, 82)) }
+                        onValueChange = { v ->
+                            onUpdateClimate { it.copy(temperatureF = v.roundToInt().coerceIn(62, 82)) }
                         },
                         valueRange = 62f..82f,
                         steps = 19,
                         colors = SliderDefaults.colors(
-                            thumbColor = IceBlue,
-                            activeTrackColor = IceBlue,
-                            inactiveTrackColor = NavySurfaceElevated
+                            thumbColor = if (isHotTemp) HotAccent else ColdAccent,
+                            activeTrackColor = if (isHotTemp) HotAccent else ColdAccent,
+                            inactiveTrackColor = SurfaceSubtle
                         )
                     )
 
@@ -715,20 +689,22 @@ private fun ControlsDashboardTab(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
+                        listOf(5, 8, 10).forEach { mins ->
+                            FilterChip(
+                                selected = climate.durationMinutes == mins,
+                                onClick = { onUpdateClimate { it.copy(durationMinutes = mins) } },
+                                label = { Text("${mins}m") }
+                            )
+                        }
                         FilterChip(
                             selected = climate.defrost,
                             onClick = { onUpdateClimate { it.copy(defrost = !it.defrost) } },
-                            label = { Text("Front Defrost") }
-                        )
-                        FilterChip(
-                            selected = climate.rearWindowAndMirrors,
-                            onClick = { onUpdateClimate { it.copy(rearWindowAndMirrors = !it.rearWindowAndMirrors) } },
-                            label = { Text("Rear & Mirrors") }
+                            label = { Text("Defrost") }
                         )
                         FilterChip(
                             selected = climate.steeringWheelHeat,
                             onClick = { onUpdateClimate { it.copy(steeringWheelHeat = !it.steeringWheelHeat) } },
-                            label = { Text("Steering Wheel") }
+                            label = { Text("Wheel Heat") }
                         )
                         FilterChip(
                             selected = climate.driverSeat != SeatLevel.OFF,
@@ -742,23 +718,112 @@ private fun ControlsDashboardTab(
                                     it.copy(driverSeat = next)
                                 }
                             },
-                            label = { Text("Driver Seat: ${climate.driverSeat.label}") }
-                        )
-                        FilterChip(
-                            selected = climate.durationMinutes == 10,
-                            onClick = {
-                                onUpdateClimate {
-                                    it.copy(durationMinutes = if (it.durationMinutes == 10) 5 else 10)
-                                }
-                            },
-                            label = { Text("${climate.durationMinutes} min run") }
+                            label = { Text("Seat: ${climate.driverSeat.label}") }
                         )
                     }
                 }
             }
         }
 
-        // 5. Extra Quick Actions Row (Horn & Lights + Jump to Widget Studio)
+        // 4. Favorites right on the main screen (no extra tab needed!)
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Favorites",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = TextPrimary
+                )
+                TextButton(onClick = onNewFavorite) {
+                    Icon(Icons.Rounded.Add, null, tint = BrandBlue, modifier = Modifier.size(17.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Add Favorite", color = BrandBlue, fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        items(state.favorites, key = { it.id }) { preset ->
+            val accent = parseHexColor(preset.accentHex)
+            val isRunning = state.activeCommandId == "fav:${preset.id}"
+
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = SurfaceWhite,
+                shadowElevation = 1.dp,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(1.dp, BorderLight, RoundedCornerShape(18.dp))
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(enabled = !busy) { onRunFavorite(preset) }
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(42.dp)
+                            .clip(RoundedCornerShape(13.dp))
+                            .background(accent.copy(alpha = 0.12f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (isRunning) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp,
+                                color = accent
+                            )
+                        } else {
+                            Icon(
+                                imageVector = favoriteIcon(preset.iconKey),
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(22.dp)
+                            )
+                        }
+                    }
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = preset.name,
+                            color = TextPrimary,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = preset.climate.summary(),
+                            color = TextSecondary,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    IconButton(onClick = { onPinFavoriteWidget(preset) }) {
+                        Icon(
+                            Icons.AutoMirrored.Rounded.AddToHomeScreen,
+                            contentDescription = "Pin as widget",
+                            tint = BrandBlue,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(onClick = { onEditFavorite(preset) }) {
+                        Icon(Icons.Rounded.Edit, contentDescription = "Edit", tint = TextSecondary, modifier = Modifier.size(19.dp))
+                    }
+                    IconButton(onClick = { onDeleteFavorite(preset.id) }) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "Delete", tint = Crimson.copy(alpha = 0.8f), modifier = Modifier.size(19.dp))
+                    }
+                }
+            }
+        }
+
+        // 5. Compact bottom row for Horn & Lights + Quick Jump to Widgets
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -768,36 +833,43 @@ private fun ControlsDashboardTab(
                     onClick = onHornLights,
                     enabled = !busy,
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = GoldAccent),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = SurfaceWhite,
+                        contentColor = GoldAccent
+                    ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(46.dp)
                 ) {
                     Icon(Icons.Rounded.Campaign, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
                     Text("Horn & Lights", fontWeight = FontWeight.SemiBold)
                 }
-                OutlinedButton(
+
+                Button(
                     onClick = onOpenWidgetsTab,
                     shape = RoundedCornerShape(14.dp),
-                    colors = ButtonDefaults.outlinedButtonColors(contentColor = IceBlue),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = BrandBlue,
+                        contentColor = Color.White
+                    ),
                     modifier = Modifier
                         .weight(1f)
-                        .height(48.dp)
+                        .height(46.dp)
                 ) {
                     Icon(Icons.Rounded.Widgets, contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Make Widget", fontWeight = FontWeight.SemiBold)
+                    Text("Add Widgets", fontWeight = FontWeight.SemiBold)
                 }
             }
         }
 
-        item { Spacer(Modifier.height(16.dp)) }
+        item { Spacer(Modifier.height(14.dp)) }
     }
 }
 
 @Composable
-private fun StatusPill(
+private fun StatusBadge(
     icon: ImageVector,
     label: String,
     value: String,
@@ -812,11 +884,12 @@ private fun StatusPill(
 }
 
 @Composable
-private fun BigActionCard(
+private fun LightActionTile(
     title: String,
     subtitle: String,
     icon: ImageVector,
     accent: Color,
+    softBg: Color,
     enabled: Boolean,
     isLoading: Boolean,
     onClick: () -> Unit,
@@ -824,10 +897,11 @@ private fun BigActionCard(
 ) {
     Surface(
         shape = RoundedCornerShape(22.dp),
-        color = NavySurface,
+        color = SurfaceWhite,
+        shadowElevation = 1.dp,
         modifier = modifier
-            .height(112.dp)
-            .border(1.2.dp, accent.copy(alpha = if (enabled) 0.45f else 0.2f), RoundedCornerShape(22.dp))
+            .height(110.dp)
+            .border(1.dp, BorderLight, RoundedCornerShape(22.dp))
             .clickable(enabled = enabled, onClick = onClick)
     ) {
         Column(
@@ -840,7 +914,7 @@ private fun BigActionCard(
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(13.dp))
-                    .background(accent.copy(alpha = 0.18f)),
+                    .background(softBg),
                 contentAlignment = Alignment.Center
             ) {
                 if (isLoading) {
@@ -868,7 +942,7 @@ private fun BigActionCard(
                 Text(
                     text = subtitle,
                     color = TextSecondary,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

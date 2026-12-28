@@ -1,42 +1,61 @@
 package com.quicklink.hyundai.ui.theme
 
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-val NavyCanvas = Color(0xFF08111F)
-val NavySurface = Color(0xFF111D30)
-val NavySurfaceElevated = Color(0xFF1A2A44)
-val NavyOutline = Color(0xFF283C5C)
+// Clean, airy daylight palette
+val CanvasLight = Color(0xFFF4F7FB)
+val SurfaceWhite = Color(0xFFFFFFFF)
+val SurfaceSubtle = Color(0xFFEEF3F9)
+val BorderLight = Color(0xFFE2E8F0)
 
-val IceBlue = Color(0xFF38BDF8)
-val ElectricBlue = Color(0xFF3B82F6)
-val Emerald = Color(0xFF10B981)
-val AmberWarm = Color(0xFFF97316)
-val Crimson = Color(0xFFEF4444)
-val GoldAccent = Color(0xFFEAB308)
-val VioletAccent = Color(0xFF8B5CF6)
+val BrandBlue = Color(0xFF0066FF)
+val BrandBlueSoft = Color(0xFFEBF3FF)
 
-val TextPrimary = Color(0xFFF8FAFC)
-val TextSecondary = Color(0xFF94A3B8)
+val HotAccent = Color(0xFFEA580C)
+val HotSoft = Color(0xFFFFF1E6)
+val HotBorder = Color(0xFFFED7AA)
 
-private val QuickLinkDarkScheme = darkColorScheme(
-    primary = IceBlue,
-    onPrimary = Color(0xFF041C2C),
-    primaryContainer = Color(0xFF0C3554),
-    onPrimaryContainer = Color(0xFFBAE6FD),
+val ColdAccent = Color(0xFF0284C7)
+val ColdSoft = Color(0xFFE6F4FF)
+val ColdBorder = Color(0xFFBAE6FD)
+
+val Emerald = Color(0xFF059669)
+val EmeraldSoft = Color(0xFFE6F9F1)
+
+val Crimson = Color(0xFFDC2626)
+val CrimsonSoft = Color(0xFFFEECEC)
+
+val GoldAccent = Color(0xFFD97706)
+val GoldSoft = Color(0xFFFEF6E4)
+
+val VioletAccent = Color(0xFF7C3AED)
+
+val TextPrimary = Color(0xFF0F172A)
+val TextSecondary = Color(0xFF64748B)
+
+private val QuickLinkLightScheme = lightColorScheme(
+    primary = BrandBlue,
+    onPrimary = Color.White,
+    primaryContainer = BrandBlueSoft,
+    onPrimaryContainer = Color(0xFF003B99),
     secondary = Emerald,
-    onSecondary = Color(0xFF022C22),
-    tertiary = AmberWarm,
-    onTertiary = Color(0xFF2B1103),
-    background = NavyCanvas,
+    onSecondary = Color.White,
+    secondaryContainer = EmeraldSoft,
+    onSecondaryContainer = Color(0xFF065F46),
+    tertiary = HotAccent,
+    onTertiary = Color.White,
+    tertiaryContainer = HotSoft,
+    onTertiaryContainer = Color(0xFF9A3412),
+    background = CanvasLight,
     onBackground = TextPrimary,
-    surface = NavySurface,
+    surface = SurfaceWhite,
     onSurface = TextPrimary,
-    surfaceVariant = NavySurfaceElevated,
+    surfaceVariant = SurfaceSubtle,
     onSurfaceVariant = TextSecondary,
-    outline = NavyOutline,
+    outline = BorderLight,
     error = Crimson,
     onError = Color.White
 )
@@ -44,12 +63,12 @@ private val QuickLinkDarkScheme = darkColorScheme(
 @Composable
 fun QuickLinkTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = QuickLinkDarkScheme,
+        colorScheme = QuickLinkLightScheme,
         content = content
     )
 }
 
-fun parseHexColor(hex: String, fallback: Color = IceBlue): Color {
+fun parseHexColor(hex: String, fallback: Color = BrandBlue): Color {
     return runCatching {
         Color(android.graphics.Color.parseColor(hex))
     }.getOrDefault(fallback)

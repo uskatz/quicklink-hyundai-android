@@ -21,7 +21,7 @@ object WidgetPinHelper {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !appWidgetManager.isRequestPinAppWidgetSupported) {
             return PinWidgetResult(
                 supported = false,
-                message = "Your launcher doesn't support 1-tap pinning. Long-press your home screen -> Widgets -> QuickLink to add it!"
+                message = "Long-press your home screen -> Widgets -> QuickLink to place this widget."
             )
         }
 
@@ -29,6 +29,8 @@ object WidgetPinHelper {
         repo.store.savePendingPinConfig(config)
 
         val providerClass = when (config.kind) {
+            WidgetKind.CLIMATE_HOT -> HotStartWidgetProvider::class.java
+            WidgetKind.CLIMATE_COLD -> ColdStartWidgetProvider::class.java
             WidgetKind.SINGLE_BUTTON -> QuickActionButtonWidgetProvider::class.java
             WidgetKind.CONTROL_BAR -> QuickControlBarWidgetProvider::class.java
             WidgetKind.DASHBOARD_CARD -> VehicleDashboardWidgetProvider::class.java
@@ -50,7 +52,7 @@ object WidgetPinHelper {
         return if (accepted) {
             PinWidgetResult(
                 supported = true,
-                message = "Confirm adding the widget in Android's popup to place it on your home screen!"
+                message = "Tap Add in Android's popup to place your widget on the home screen!"
             )
         } else {
             PinWidgetResult(

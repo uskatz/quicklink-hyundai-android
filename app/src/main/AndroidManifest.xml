@@ -41,7 +41,33 @@
             android:name=".widget.WidgetPinReceiver"
             android:exported="false" />
 
-        <!-- Widget 1: Single Quick Action Button (1x1 / 2x1) -->
+        <!-- Dedicated Hot Start Widget (with on-widget °F and timer controls) -->
+        <receiver
+            android:name=".widget.HotStartWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_hot_start_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_hot_start_info" />
+        </receiver>
+
+        <!-- Dedicated Cold Start Widget (with on-widget °F and timer controls) -->
+        <receiver
+            android:name=".widget.ColdStartWidgetProvider"
+            android:exported="true"
+            android:label="@string/widget_cold_start_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_cold_start_info" />
+        </receiver>
+
+        <!-- Single Quick Action Button (1x1 / 2x1) -->
         <receiver
             android:name=".widget.QuickActionButtonWidgetProvider"
             android:exported="true"
@@ -54,7 +80,7 @@
                 android:resource="@xml/widget_single_action_info" />
         </receiver>
 
-        <!-- Widget 2: Quick Control Bar (4x1) -->
+        <!-- Quick Control Bar (4x1) -->
         <receiver
             android:name=".widget.QuickControlBarWidgetProvider"
             android:exported="true"
@@ -67,7 +93,7 @@
                 android:resource="@xml/widget_control_bar_info" />
         </receiver>
 
-        <!-- Widget 3: Car Command Card (4x2) -->
+        <!-- Car Command Card (4x2) -->
         <receiver
             android:name=".widget.VehicleDashboardWidgetProvider"
             android:exported="true"

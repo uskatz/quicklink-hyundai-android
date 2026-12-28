@@ -32,6 +32,10 @@ abstract class BaseQuickLinkWidgetProvider(private val kind: WidgetKind) : AppWi
     }
 }
 
+class HotStartWidgetProvider : BaseQuickLinkWidgetProvider(WidgetKind.CLIMATE_HOT)
+
+class ColdStartWidgetProvider : BaseQuickLinkWidgetProvider(WidgetKind.CLIMATE_COLD)
+
 class QuickActionButtonWidgetProvider : BaseQuickLinkWidgetProvider(WidgetKind.SINGLE_BUTTON)
 
 class QuickControlBarWidgetProvider : BaseQuickLinkWidgetProvider(WidgetKind.CONTROL_BAR)
