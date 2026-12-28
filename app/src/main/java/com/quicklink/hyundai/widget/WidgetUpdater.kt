@@ -349,7 +349,12 @@ object WidgetUpdater {
         delta: Int,
         requestOffset: Int
     ): PendingIntent {
-        val intent = Intent(context, WidgetActionReceiver::class.java).apply {
+        val providerClass = if (kind == WidgetKind.CLIMATE_COLD) {
+            ColdStartWidgetProvider::class.java
+        } else {
+            HotStartWidgetProvider::class.java
+        }
+        val intent = Intent(context, providerClass).apply {
             action = WidgetActionReceiver.ACTION_ADJUST_WIDGET_TEMP
             data = Uri.parse("quicklink://widget/$appWidgetId/temp/$delta")
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
@@ -370,7 +375,12 @@ object WidgetUpdater {
         kind: WidgetKind,
         requestOffset: Int
     ): PendingIntent {
-        val intent = Intent(context, WidgetActionReceiver::class.java).apply {
+        val providerClass = if (kind == WidgetKind.CLIMATE_COLD) {
+            ColdStartWidgetProvider::class.java
+        } else {
+            HotStartWidgetProvider::class.java
+        }
+        val intent = Intent(context, providerClass).apply {
             action = WidgetActionReceiver.ACTION_CYCLE_WIDGET_TIMER
             data = Uri.parse("quicklink://widget/$appWidgetId/timer")
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
@@ -391,9 +401,14 @@ object WidgetUpdater {
         slot: WidgetSlot,
         kind: WidgetKind
     ): PendingIntent {
-        val intent = Intent(context, WidgetActionReceiver::class.java).apply {
+        // Launch translucent foreground WidgetRunActivity via getActivity so Android NEVER
+        // throttles or blocks execution in the background, and the user sees live progress.
+        val intent = Intent(context, WidgetRunActivity::class.java).apply {
             action = WidgetActionReceiver.ACTION_RUN_WIDGET_COMMAND
             data = Uri.parse("quicklink://widget/$appWidgetId/slot/$slotIndex/${slot.actionType.name}")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TASK or
+                Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
             putExtra(WidgetActionReceiver.EXTRA_SLOT_INDEX, slotIndex)
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_KIND, kind.name)
@@ -401,7 +416,7 @@ object WidgetUpdater {
             putExtra(WidgetActionReceiver.EXTRA_FAVORITE_ID, slot.favoriteId)
             putExtra(WidgetActionReceiver.EXTRA_CUSTOM_LABEL, slot.customLabel)
         }
-        return PendingIntent.getBroadcast(
+        return PendingIntent.getActivity(
             context,
             (appWidgetId * 31) + slotIndex,
             intent,

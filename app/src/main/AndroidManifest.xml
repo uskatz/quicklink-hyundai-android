@@ -33,6 +33,16 @@
             </intent-filter>
         </activity>
 
+        <!-- Foreground translucent runner launched directly when tapping any widget action -->
+        <activity
+            android:name=".widget.WidgetRunActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:launchMode="singleInstance"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@style/Theme.QuickLink.Translucent" />
+
         <receiver
             android:name=".widget.WidgetActionReceiver"
             android:exported="false">
@@ -51,26 +61,30 @@
             </intent-filter>
         </receiver>
 
-        <!-- Dedicated Hot Start Widget (with on-widget °F and timer controls) -->
+        <!-- Dedicated Hot Start Widget (with on-widget LO..HI and timer controls) -->
         <receiver
             android:name=".widget.HotStartWidgetProvider"
             android:exported="true"
             android:label="@string/widget_hot_start_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.quicklink.hyundai.ACTION_ADJUST_WIDGET_TEMP" />
+                <action android:name="com.quicklink.hyundai.ACTION_CYCLE_WIDGET_TIMER" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_hot_start_info" />
         </receiver>
 
-        <!-- Dedicated Cold Start Widget (with on-widget °F and timer controls) -->
+        <!-- Dedicated Cold Start Widget (with on-widget LO..HI and timer controls) -->
         <receiver
             android:name=".widget.ColdStartWidgetProvider"
             android:exported="true"
             android:label="@string/widget_cold_start_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.quicklink.hyundai.ACTION_ADJUST_WIDGET_TEMP" />
+                <action android:name="com.quicklink.hyundai.ACTION_CYCLE_WIDGET_TIMER" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

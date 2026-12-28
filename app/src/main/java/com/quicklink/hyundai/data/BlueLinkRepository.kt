@@ -303,22 +303,19 @@ class BlueLinkRepository(
         }
 
         return runCommand("Start") { credentials, token ->
-            // 1. Check current lock state (use cached cloud status if unknown or stale > 2 min)
+            // 1. Always check the latest cloud door-lock status first (fast, does not wake 12V battery)
+            onProgress?.invoke("Checking if doors are locked...")
             var currentStatus = store.getVehicleStatus(vehicle.regId)
-            val isStale = currentStatus == null ||
-                (System.currentTimeMillis() - currentStatus.fetchedAtEpochMs) > 120_000L
-            if (currentStatus?.isLocked == null || isStale) {
-                runCatching {
-                    val fetched = api.getVehicleStatus(credentials, token, vehicle, forceRefresh = false)
-                    store.saveVehicleStatus(vehicle.regId, fetched)
-                    currentStatus = fetched
-                }
+            runCatching {
+                val fetched = api.getVehicleStatus(credentials, token, vehicle, forceRefresh = false)
+                store.saveVehicleStatus(vehicle.regId, fetched)
+                currentStatus = fetched
             }
 
-            // 2. If not locked (or lock state still unknown), lock doors first!
+            // 2. If doors are unlocked (or lock state unknown), lock first; if already locked, start right away!
             var autoLocked = false
             if (currentStatus?.isLocked != true) {
-                onProgress?.invoke("Locking doors first...")
+                onProgress?.invoke("Doors unlocked — locking first...")
                 val lockTxId = api.lockDoors(credentials, token, vehicle)
                 if (!lockTxId.isNullOrBlank()) {
                     pollIfAvailable(credentials, token, vehicle, lockTxId, maxAttempts = 10)
@@ -329,8 +326,11 @@ class BlueLinkRepository(
                 autoLocked = true
             }
 
-            // 3. Now send remote engine start with this widget/preset's exact temperature & timer
-            onProgress?.invoke("Starting ($tempLabel • ${options.durationMinutes}m)...")
+            // 3. Start engine immediately with this widget/preset's exact temperature & run timer
+            onProgress?.invoke(
+                if (autoLocked) "Locked — starting ($tempLabel • ${options.durationMinutes}m)..."
+                else "Doors locked — starting ($tempLabel • ${options.durationMinutes}m)..."
+            )
             val txId = api.startEngine(credentials, token, vehicle, options)
             val confirmed = pollIfAvailable(credentials, token, vehicle, txId)
             updateLocalStatus(vehicle) {

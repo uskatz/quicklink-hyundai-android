@@ -52,6 +52,10 @@ class MainActivity : ComponentActivity() {
                         onRequestPinWidget = { config ->
                             val result = WidgetPinHelper.requestPinWidget(this, config)
                             viewModel.showBanner(result.message, isError = !result.supported)
+                            window.decorView.postDelayed(
+                                { com.quicklink.hyundai.widget.WidgetUpdater.refreshAllWidgets(applicationContext) },
+                                2_500L
+                            )
                         },
                         onSignOut = viewModel::signOut
                     )
