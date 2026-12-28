@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">QuickLink</string>
+    <string name="widget_single_action_name">QuickLink 1-Tap Action</string>
+    <string name="widget_single_action_desc">One-tap button to lock, unlock, start, or run any Favorite preset.</string>
+    <string name="widget_control_bar_name">QuickLink Control Bar</string>
+    <string name="widget_control_bar_desc">4 customizable quick buttons for your Hyundai right on your home screen.</string>
+    <string name="widget_dashboard_name">QuickLink Car Card</string>
+    <string name="widget_dashboard_desc">Vehicle status plus 4 customizable one-tap controls and favorites.</string>
+</resources>
