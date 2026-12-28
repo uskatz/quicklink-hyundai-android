@@ -247,7 +247,7 @@ class HyundaiUsaApiClientTest {
         val status = client.getVehicleStatus(credentials, token, vehicle, forceRefresh = true)
         assertEquals(true, status.isLocked)
         assertEquals(false, status.engineRunning)
-        assertEquals(62, status.targetTempF)
+        assertEquals(com.quicklink.hyundai.model.TempScale.LO, status.targetTempF)
         assertEquals(82, status.fuelLevelPercent)
         assertEquals(395, status.fuelRangeMiles)
         assertEquals(91, status.battery12vPercent)
@@ -255,5 +255,33 @@ class HyundaiUsaApiClientTest {
         val req = server.takeRequest()
         assertEquals("true", req.getHeader("REFRESH"))
         assertTrue(req.path!!.endsWith("/rcs/rvs/vehicleStatus"))
+    }
+
+    @Test
+    fun startEngineIce_encodesHiAndLoStrings() = runTest {
+        server.enqueue(MockResponse().setResponseCode(200).addHeader("tmsTid", "tx-hi").setBody(""))
+        server.enqueue(MockResponse().setResponseCode(200).addHeader("tmsTid", "tx-lo").setBody(""))
+
+        client.startEngine(
+            credentials,
+            token,
+            vehicle,
+            ClimateOptions(temperatureF = com.quicklink.hyundai.model.TempScale.HI, durationMinutes = 10)
+        )
+        client.startEngine(
+            credentials,
+            token,
+            vehicle,
+            ClimateOptions(temperatureF = com.quicklink.hyundai.model.TempScale.LO, durationMinutes = 5)
+        )
+
+        val hiReq = server.takeRequest()
+        val hiBody = Json.parseToJsonElement(hiReq.body.readUtf8()).jsonObject
+        assertEquals("HI", hiBody["airTemp"]!!.jsonObject["value"]!!.jsonPrimitive.content)
+
+        val loReq = server.takeRequest()
+        val loBody = Json.parseToJsonElement(loReq.body.readUtf8()).jsonObject
+        assertEquals("LO", loBody["airTemp"]!!.jsonObject["value"]!!.jsonPrimitive.content)
+        assertEquals(5, loBody["igniOnDuration"]!!.jsonPrimitive.int)
     }
 }

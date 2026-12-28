@@ -3,6 +3,41 @@ package com.quicklink.hyundai.model
 import kotlinx.serialization.Serializable
 import java.util.UUID
 
+/**
+ * Hyundai USA climate temperature scale:
+ *  - 61 -> "LO" (Max Cold)
+ *  - 62..82 -> integer °F
+ *  - 83 -> "HI" (Max Hot)
+ */
+object TempScale {
+    const val LO = 61
+    const val MIN_NUMERIC = 62
+    const val MAX_NUMERIC = 82
+    const val HI = 83
+
+    fun clamp(value: Int): Int = value.coerceIn(LO, HI)
+
+    fun format(value: Int): String = when {
+        value <= LO -> "LO"
+        value >= HI -> "HI"
+        else -> "${value}°F"
+    }
+
+    fun formatShort(value: Int): String = when {
+        value <= LO -> "LO"
+        value >= HI -> "HI"
+        else -> "${value}°"
+    }
+
+    fun describe(value: Int): String = when {
+        value <= LO -> "Max Cold (LO)"
+        value >= HI -> "Max Hot (HI)"
+        value <= 67 -> "Cool A/C"
+        value >= 75 -> "Warm Heat"
+        else -> "Comfortable"
+    }
+}
+
 @Serializable
 data class Credentials(
     val email: String,
@@ -88,10 +123,6 @@ data class ClimateOptions(
     val passengerSeat: SeatLevel = SeatLevel.OFF,
     val durationMinutes: Int = 10
 ) {
-    /**
-     * Maps rear/mirror defroster + steering wheel heat toggles to Hyundai USA `heating1` code:
-     * 0 = Off, 1 = Steering Wheel & Rear Window, 2 = Rear Window only, 3 = Steering Wheel only.
-     */
     fun heating1Code(): Int = when {
         steeringWheelHeat && rearWindowAndMirrors -> 1
         rearWindowAndMirrors -> 2
@@ -99,8 +130,10 @@ data class ClimateOptions(
         else -> 0
     }
 
+    fun formattedTemp(): String = TempScale.format(temperatureF)
+
     fun summary(): String {
-        val parts = mutableListOf("${temperatureF}°F", "${durationMinutes} min")
+        val parts = mutableListOf(formattedTemp(), "${durationMinutes} min")
         if (defrost) parts += "Defrost"
         if (rearWindowAndMirrors) parts += "Rear Heat"
         if (steeringWheelHeat) parts += "Wheel"
@@ -114,7 +147,7 @@ data class ClimateOptions(
 data class FavoritePreset(
     val id: String = UUID.randomUUID().toString(),
     val name: String,
-    val iconKey: String = "flame", // flame, snowflake, sun, bolt, car
+    val iconKey: String = "flame",
     val accentHex: String = "#0066FF",
     val climate: ClimateOptions = ClimateOptions()
 )
@@ -192,7 +225,8 @@ data class CommandResult(
     val success: Boolean,
     val message: String,
     val actionId: String? = null,
-    val confirmed: Boolean = false
+    val confirmed: Boolean = false,
+    val serviceType: String = "REMOTE_POLL"
 )
 
 enum class ActionPollStatus {
@@ -204,8 +238,8 @@ enum class ActionPollStatus {
 }
 
 object DefaultPresets {
-    fun hotClimate(tempF: Int = 78, durationMinutes: Int = 10): ClimateOptions = ClimateOptions(
-        temperatureF = tempF.coerceIn(62, 82),
+    fun hotClimate(tempF: Int = TempScale.HI, durationMinutes: Int = 10): ClimateOptions = ClimateOptions(
+        temperatureF = TempScale.clamp(tempF),
         climateOn = true,
         defrost = true,
         rearWindowAndMirrors = true,
@@ -215,8 +249,8 @@ object DefaultPresets {
         durationMinutes = durationMinutes.coerceIn(1, 10)
     )
 
-    fun coldClimate(tempF: Int = 64, durationMinutes: Int = 10): ClimateOptions = ClimateOptions(
-        temperatureF = tempF.coerceIn(62, 82),
+    fun coldClimate(tempF: Int = TempScale.LO, durationMinutes: Int = 10): ClimateOptions = ClimateOptions(
+        temperatureF = TempScale.clamp(tempF),
         climateOn = true,
         defrost = false,
         rearWindowAndMirrors = false,
@@ -229,17 +263,17 @@ object DefaultPresets {
     fun initialFavorites(): List<FavoritePreset> = listOf(
         FavoritePreset(
             id = "preset-hot",
-            name = "Hot Start",
+            name = "Hot Start (HI)",
             iconKey = "flame",
             accentHex = "#EA580C",
-            climate = hotClimate()
+            climate = hotClimate(TempScale.HI, 10)
         ),
         FavoritePreset(
             id = "preset-cold",
-            name = "Cold Start",
+            name = "Cold Start (LO)",
             iconKey = "snowflake",
             accentHex = "#0284C7",
-            climate = coldClimate()
+            climate = coldClimate(TempScale.LO, 10)
         ),
         FavoritePreset(
             id = "preset-quick",
@@ -257,7 +291,7 @@ object DefaultPresets {
     fun defaultControlBarSlots(): List<WidgetSlot> = listOf(
         WidgetSlot(QuickActionType.LOCK),
         WidgetSlot(QuickActionType.UNLOCK),
-        WidgetSlot(QuickActionType.START_DEFAULT),
-        WidgetSlot(QuickActionType.STOP_ENGINE)
+        WidgetSlot(QuickActionType.START_COLD, customLabel = "Cold", customClimate = coldClimate()),
+        WidgetSlot(QuickActionType.START_HOT, customLabel = "Hot", customClimate = hotClimate())
     )
 }

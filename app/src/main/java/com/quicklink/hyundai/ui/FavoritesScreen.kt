@@ -109,12 +109,16 @@ fun FavoriteEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                Text("Temperature: ${tempF}°F", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Temperature: ${com.quicklink.hyundai.model.TempScale.format(tempF)}",
+                    color = TextPrimary,
+                    fontWeight = FontWeight.SemiBold
+                )
                 Slider(
-                    value = tempF.toFloat(),
-                    onValueChange = { tempF = it.roundToInt() },
-                    valueRange = 62f..82f,
-                    steps = 19,
+                    value = com.quicklink.hyundai.model.TempScale.clamp(tempF).toFloat(),
+                    onValueChange = { tempF = com.quicklink.hyundai.model.TempScale.clamp(it.roundToInt()) },
+                    valueRange = com.quicklink.hyundai.model.TempScale.LO.toFloat()..com.quicklink.hyundai.model.TempScale.HI.toFloat(),
+                    steps = 21,
                     colors = SliderDefaults.colors(thumbColor = BrandBlue, activeTrackColor = BrandBlue)
                 )
 

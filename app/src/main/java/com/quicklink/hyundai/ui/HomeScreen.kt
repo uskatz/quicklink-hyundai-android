@@ -526,7 +526,7 @@ private fun MyCarTab(
                 ) {
                     LightActionTile(
                         title = "Start Car",
-                        subtitle = "${climate.temperatureF}°F • ${climate.durationMinutes} min",
+                        subtitle = "${climate.formattedTemp()} • ${climate.durationMinutes} min",
                         icon = Icons.Rounded.PowerSettingsNew,
                         accent = if (isHotTemp) HotAccent else ColdAccent,
                         softBg = if (isHotTemp) HotSoft else ColdSoft,
@@ -630,7 +630,9 @@ private fun MyCarTab(
                     ) {
                         IconButton(
                             onClick = {
-                                onUpdateClimate { it.copy(temperatureF = (it.temperatureF - 1).coerceIn(62, 82)) }
+                                onUpdateClimate {
+                                    it.copy(temperatureF = com.quicklink.hyundai.model.TempScale.clamp(it.temperatureF - 1))
+                                }
                             },
                             modifier = Modifier
                                 .size(44.dp)
@@ -642,17 +644,13 @@ private fun MyCarTab(
 
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                text = "${climate.temperatureF}°F",
+                                text = climate.formattedTemp(),
                                 fontSize = 36.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary
                             )
                             Text(
-                                text = when {
-                                    climate.temperatureF <= 67 -> "Cold A/C"
-                                    climate.temperatureF >= 75 -> "Warm Heat"
-                                    else -> "Comfortable"
-                                },
+                                text = com.quicklink.hyundai.model.TempScale.describe(climate.temperatureF),
                                 color = TextSecondary,
                                 fontSize = 12.sp
                             )
@@ -660,7 +658,9 @@ private fun MyCarTab(
 
                         IconButton(
                             onClick = {
-                                onUpdateClimate { it.copy(temperatureF = (it.temperatureF + 1).coerceIn(62, 82)) }
+                                onUpdateClimate {
+                                    it.copy(temperatureF = com.quicklink.hyundai.model.TempScale.clamp(it.temperatureF + 1))
+                                }
                             },
                             modifier = Modifier
                                 .size(44.dp)
@@ -672,18 +672,36 @@ private fun MyCarTab(
                     }
 
                     Slider(
-                        value = climate.temperatureF.toFloat(),
+                        value = com.quicklink.hyundai.model.TempScale.clamp(climate.temperatureF).toFloat(),
                         onValueChange = { v ->
-                            onUpdateClimate { it.copy(temperatureF = v.roundToInt().coerceIn(62, 82)) }
+                            onUpdateClimate {
+                                it.copy(temperatureF = com.quicklink.hyundai.model.TempScale.clamp(v.roundToInt()))
+                            }
                         },
-                        valueRange = 62f..82f,
-                        steps = 19,
+                        valueRange = com.quicklink.hyundai.model.TempScale.LO.toFloat()..com.quicklink.hyundai.model.TempScale.HI.toFloat(),
+                        steps = 21,
                         colors = SliderDefaults.colors(
                             thumbColor = if (isHotTemp) HotAccent else ColdAccent,
                             activeTrackColor = if (isHotTemp) HotAccent else ColdAccent,
                             inactiveTrackColor = SurfaceSubtle
                         )
                     )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        FilterChip(
+                            selected = climate.temperatureF <= com.quicklink.hyundai.model.TempScale.LO,
+                            onClick = { onUpdateClimate { it.copy(temperatureF = com.quicklink.hyundai.model.TempScale.LO) } },
+                            label = { Text("LO (Max Cold)", fontSize = 12.sp) }
+                        )
+                        FilterChip(
+                            selected = climate.temperatureF >= com.quicklink.hyundai.model.TempScale.HI,
+                            onClick = { onUpdateClimate { it.copy(temperatureF = com.quicklink.hyundai.model.TempScale.HI) } },
+                            label = { Text("HI (Max Hot)", fontSize = 12.sp) }
+                        )
+                    }
 
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),

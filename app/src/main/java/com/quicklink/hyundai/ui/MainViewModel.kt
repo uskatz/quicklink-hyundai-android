@@ -190,8 +190,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun startWithCurrentClimate() {
         val options = _uiState.value.climateOptions
-        runVehicleAction("start", "Starting car (${options.temperatureF}°F)...") {
-            repo.startVehicle(options, "Engine")
+        runVehicleAction("start", "Starting car (${options.formattedTemp()})...") { onProgress ->
+            repo.startVehicle(options, "Engine", onProgress)
         }
     }
 
@@ -200,8 +200,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun hornAndLights() = runVehicleAction("horn", "Triggering horn & lights...") { repo.hornAndLights() }
 
     fun runFavorite(preset: FavoritePreset) {
-        runVehicleAction("fav:${preset.id}", "Starting ${preset.name}...") {
-            repo.startVehicle(preset.climate, preset.name)
+        runVehicleAction("fav:${preset.id}", "Starting ${preset.name}...") { onProgress ->
+            repo.startVehicle(preset.climate, preset.name, onProgress)
         }
     }
 
@@ -249,7 +249,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun runVehicleAction(
         commandId: String,
         progressLabel: String,
-        action: suspend () -> CommandResult
+        action: suspend ((String) -> Unit) -> CommandResult
     ) {
         if (_uiState.value.activeCommandId != null) return
         viewModelScope.launch {
@@ -260,7 +260,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     bannerMessage = null
                 )
             }
-            val result = action()
+            val result = action { stepMessage ->
+                _uiState.update { it.copy(activeCommandLabel = stepMessage) }
+            }
             _uiState.update {
                 it.copy(
                     activeCommandId = null,

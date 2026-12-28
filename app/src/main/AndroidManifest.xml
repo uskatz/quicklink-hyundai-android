@@ -35,11 +35,21 @@
 
         <receiver
             android:name=".widget.WidgetActionReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.quicklink.hyundai.ACTION_RUN_WIDGET_COMMAND" />
+                <action android:name="com.quicklink.hyundai.ACTION_ADJUST_WIDGET_TEMP" />
+                <action android:name="com.quicklink.hyundai.ACTION_CYCLE_WIDGET_TIMER" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".widget.WidgetPinReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.quicklink.hyundai.ACTION_WIDGET_PINNED" />
+            </intent-filter>
+        </receiver>
 
         <!-- Dedicated Hot Start Widget (with on-widget °F and timer controls) -->
         <receiver

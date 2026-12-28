@@ -3,6 +3,7 @@
     android:configure="com.quicklink.hyundai.widget.WidgetConfigActivity"
     android:description="@string/widget_hot_start_desc"
     android:initialLayout="@layout/widget_climate_start"
+    android:previewLayout="@layout/widget_climate_start"
     android:minWidth="220dp"
     android:minHeight="90dp"
     android:minResizeWidth="180dp"
@@ -12,4 +13,4 @@
     android:targetCellHeight="2"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
-    android:widgetFeatures="reconfigurable" />
+    android:widgetFeatures="reconfigurable|configuration_optional" />

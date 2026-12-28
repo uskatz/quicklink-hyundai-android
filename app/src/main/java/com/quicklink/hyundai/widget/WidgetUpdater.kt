@@ -6,6 +6,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.view.View
 import android.widget.RemoteViews
 import com.quicklink.hyundai.MainActivity
@@ -14,6 +15,7 @@ import com.quicklink.hyundai.data.BlueLinkRepository
 import com.quicklink.hyundai.model.DefaultPresets
 import com.quicklink.hyundai.model.FavoritePreset
 import com.quicklink.hyundai.model.QuickActionType
+import com.quicklink.hyundai.model.TempScale
 import com.quicklink.hyundai.model.WidgetConfig
 import com.quicklink.hyundai.model.WidgetKind
 import com.quicklink.hyundai.model.WidgetSlot
@@ -119,7 +121,8 @@ object WidgetUpdater {
         repo: BlueLinkRepository,
         favorites: List<FavoritePreset>
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_climate_start)
+        val layoutRes = if (isHot) R.layout.widget_climate_start else R.layout.widget_climate_start_cold
+        val views = RemoteViews(context.packageName, layoutRes)
         val kind = if (isHot) WidgetKind.CLIMATE_HOT else WidgetKind.CLIMATE_COLD
         val fallbackAction = if (isHot) QuickActionType.START_HOT else QuickActionType.START_COLD
         val slot = config.slots.firstOrNull() ?: WidgetSlot(
@@ -129,36 +132,15 @@ object WidgetUpdater {
         val climate = slot.resolveClimate(repo.getActiveClimateOptions(), favorites)
         val accentHex = if (isHot) "#EA580C" else "#0284C7"
         val accentColor = parseColorSafe(slot.accentHex ?: accentHex)
+        val tempLabel = TempScale.format(climate.temperatureF)
 
-        views.setInt(
-            R.id.widget_climate_root,
-            "setBackgroundResource",
-            if (isHot) R.drawable.widget_bg_hot else R.drawable.widget_bg_cold
-        )
-        views.setImageViewResource(
-            R.id.widget_climate_icon,
-            if (isHot) R.drawable.ic_widget_flame else R.drawable.ic_widget_snowflake
-        )
-        views.setInt(R.id.widget_climate_icon, "setColorFilter", accentColor)
         views.setTextViewText(R.id.widget_climate_title, slot.resolveLabel(favorites))
-        views.setTextViewText(R.id.widget_climate_temp, "${climate.temperatureF}°F")
+        views.setTextViewText(R.id.widget_climate_temp, tempLabel)
         views.setTextViewText(R.id.widget_climate_timer, "${climate.durationMinutes} min")
-        views.setTextColor(R.id.widget_climate_timer, accentColor)
-        views.setTextColor(R.id.widget_climate_minus, accentColor)
-        views.setTextColor(R.id.widget_climate_plus, accentColor)
-
-        views.setInt(
-            R.id.widget_climate_start,
-            "setBackgroundResource",
-            if (isHot) R.drawable.widget_btn_hot else R.drawable.widget_btn_cold
-        )
-        views.setTextViewText(
-            R.id.widget_climate_start,
-            if (config.isBusy) "..." else "Start"
-        )
+        views.setTextViewText(R.id.widget_climate_start, if (config.isBusy) "..." else "Start")
 
         val statusText = when {
-            config.isBusy -> "Sending (${climate.temperatureF}°F • ${climate.durationMinutes}m)..."
+            config.isBusy -> config.lastStatusText ?: "Sending ($tempLabel • ${climate.durationMinutes}m)..."
             !config.lastStatusText.isNullOrBlank() -> config.lastStatusText
             else -> null
         }
@@ -170,22 +152,27 @@ object WidgetUpdater {
             views.setViewVisibility(R.id.widget_climate_status, View.GONE)
         }
 
-        // Bind [-] temperature button
+        // Tap title/header to open this widget's full visual configurator
+        views.setOnClickPendingIntent(
+            R.id.widget_climate_header,
+            openConfigPendingIntent(context, appWidgetId)
+        )
+        // Tap [-] to lower temperature (down to LO)
         views.setOnClickPendingIntent(
             R.id.widget_climate_minus,
             adjustTempPendingIntent(context, appWidgetId, kind, delta = -1, requestOffset = 11)
         )
-        // Bind [+] temperature button
+        // Tap [+] to raise temperature (up to HI)
         views.setOnClickPendingIntent(
             R.id.widget_climate_plus,
             adjustTempPendingIntent(context, appWidgetId, kind, delta = +1, requestOffset = 12)
         )
-        // Bind tappable timer pill (cycles 3m -> 5m -> 8m -> 10m)
+        // Tap timer pill to cycle run duration (3m -> 5m -> 8m -> 10m)
         views.setOnClickPendingIntent(
             R.id.widget_climate_timer,
             cycleTimerPendingIntent(context, appWidgetId, kind, requestOffset = 13)
         )
-        // Bind [Start] action button
+        // Tap [Start] to auto-lock (if unlocked) & start car with this widget's temp & timer
         views.setOnClickPendingIntent(
             R.id.widget_climate_start,
             actionPendingIntent(context, appWidgetId, 0, slot, kind)
@@ -210,9 +197,9 @@ object WidgetUpdater {
         views.setTextViewText(R.id.widget_single_label, label)
 
         val statusText = when {
-            config.isBusy -> "Sending..."
+            config.isBusy -> config.lastStatusText ?: "Sending..."
             !config.lastStatusText.isNullOrBlank() -> config.lastStatusText
-            slot.customClimate != null -> "${slot.customClimate.temperatureF}°F • ${slot.customClimate.durationMinutes}m"
+            slot.customClimate != null -> "${slot.customClimate.formattedTemp()} • ${slot.customClimate.durationMinutes}m"
             else -> "Tap to run"
         }
         views.setTextViewText(R.id.widget_single_status, statusText)
@@ -240,7 +227,7 @@ object WidgetUpdater {
         bindFourSlotRow(context, views, appWidgetId, slots, favorites, WidgetKind.CONTROL_BAR)
 
         val statusLine = when {
-            config.isBusy -> "Sending command..."
+            config.isBusy -> config.lastStatusText ?: "Sending command..."
             !config.lastStatusText.isNullOrBlank() -> config.lastStatusText
             else -> null
         }
@@ -268,13 +255,13 @@ object WidgetUpdater {
         views.setTextViewText(R.id.widget_card_title, vehicle?.nickname ?: config.title)
 
         val subtitle = when {
-            config.isBusy -> "Sending command..."
+            config.isBusy -> config.lastStatusText ?: "Sending command..."
             !config.lastStatusText.isNullOrBlank() -> config.lastStatusText
             status != null -> {
                 val parts = mutableListOf<String>()
                 status.isLocked?.let { parts += if (it) "Locked" else "Unlocked" }
                 if (status.engineRunning == true) {
-                    val temp = status.targetTempF?.let { " ${it}°F" } ?: ""
+                    val temp = status.targetTempF?.let { " ${TempScale.format(it)}" } ?: ""
                     parts += "Running$temp"
                 }
                 status.fuelRangeMiles?.let { parts += "${it} mi" }
@@ -287,6 +274,7 @@ object WidgetUpdater {
 
         val openAppIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            data = Uri.parse("quicklink://open/$appWidgetId")
         }
         val openPending = PendingIntent.getActivity(
             context,
@@ -339,6 +327,21 @@ object WidgetUpdater {
         }
     }
 
+    private fun openConfigPendingIntent(context: Context, appWidgetId: Int): PendingIntent {
+        val intent = Intent(context, WidgetConfigActivity::class.java).apply {
+            action = AppWidgetManager.ACTION_APPWIDGET_CONFIGURE
+            putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
+            data = Uri.parse("quicklink://config/$appWidgetId")
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        return PendingIntent.getActivity(
+            context,
+            (appWidgetId * 31) + 19,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     private fun adjustTempPendingIntent(
         context: Context,
         appWidgetId: Int,
@@ -348,6 +351,7 @@ object WidgetUpdater {
     ): PendingIntent {
         val intent = Intent(context, WidgetActionReceiver::class.java).apply {
             action = WidgetActionReceiver.ACTION_ADJUST_WIDGET_TEMP
+            data = Uri.parse("quicklink://widget/$appWidgetId/temp/$delta")
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_KIND, kind.name)
             putExtra(WidgetActionReceiver.EXTRA_TEMP_DELTA, delta)
@@ -368,6 +372,7 @@ object WidgetUpdater {
     ): PendingIntent {
         val intent = Intent(context, WidgetActionReceiver::class.java).apply {
             action = WidgetActionReceiver.ACTION_CYCLE_WIDGET_TIMER
+            data = Uri.parse("quicklink://widget/$appWidgetId/timer")
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_KIND, kind.name)
         }
@@ -388,6 +393,7 @@ object WidgetUpdater {
     ): PendingIntent {
         val intent = Intent(context, WidgetActionReceiver::class.java).apply {
             action = WidgetActionReceiver.ACTION_RUN_WIDGET_COMMAND
+            data = Uri.parse("quicklink://widget/$appWidgetId/slot/$slotIndex/${slot.actionType.name}")
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_ID, appWidgetId)
             putExtra(WidgetActionReceiver.EXTRA_SLOT_INDEX, slotIndex)
             putExtra(WidgetActionReceiver.EXTRA_WIDGET_KIND, kind.name)

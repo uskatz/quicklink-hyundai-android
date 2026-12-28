@@ -220,9 +220,9 @@ class HyundaiUsaApiClient(
                 ?: throw HyundaiApiException("Missing vehicleStatus payload in response.")
 
             val airTempRaw = status.obj("airTemp")?.str("value")
-            val parsedTemp = when (airTempRaw) {
-                "LO" -> 62
-                "HI" -> 82
+            val parsedTemp = when (airTempRaw?.uppercase()) {
+                "LO" -> com.quicklink.hyundai.model.TempScale.LO
+                "HI" -> com.quicklink.hyundai.model.TempScale.HI
                 null, "OFF" -> null
                 else -> airTempRaw.toDoubleOrNull()?.toInt()
             }
@@ -309,7 +309,7 @@ class HyundaiUsaApiClient(
         vehicle: Vehicle,
         options: ClimateOptions
     ): String? = withContext(Dispatchers.IO) {
-        val clampedTemp = options.temperatureF.coerceIn(MIN_TEMP_F, MAX_TEMP_F)
+        val clampedTemp = com.quicklink.hyundai.model.TempScale.clamp(options.temperatureF)
         val clampedDuration = options.durationMinutes.coerceIn(1, 10)
         val headers = vehicleHeaders(credentials, token, vehicle).build()
 
@@ -319,11 +319,17 @@ class HyundaiUsaApiClient(
             "${apiBase}rcs/rsc/start"
         }
 
+        val tempStringValue = when (clampedTemp) {
+            com.quicklink.hyundai.model.TempScale.LO -> "LO"
+            com.quicklink.hyundai.model.TempScale.HI -> "HI"
+            else -> clampedTemp.toString()
+        }
+
         val payload = if (vehicle.engineType == EngineType.EV) {
             buildJsonObject {
                 put("airCtrl", if (options.climateOn) 1 else 0)
                 putJsonObject("airTemp") {
-                    put("value", clampedTemp.toString())
+                    put("value", tempStringValue)
                     put("unit", 1)
                 }
                 put("defrost", options.defrost)
@@ -339,13 +345,20 @@ class HyundaiUsaApiClient(
                 }
             }
         } else {
-            // Note: Hyundai USA ICE/Hybrid endpoint expects `regId` in the JSON body `vin` field.
+            // Note: Hyundai USA ICE/Hybrid endpoint accepts "LO", 62..82, or "HI" for airTemp.value
+            // and expects `regId` in the JSON body `vin` field.
             buildJsonObject {
                 put("Ims", 0)
                 put("airCtrl", if (options.climateOn) 1 else 0)
                 putJsonObject("airTemp") {
                     put("unit", 1)
-                    put("value", clampedTemp)
+                    if (clampedTemp == com.quicklink.hyundai.model.TempScale.LO ||
+                        clampedTemp == com.quicklink.hyundai.model.TempScale.HI
+                    ) {
+                        put("value", tempStringValue)
+                    } else {
+                        put("value", clampedTemp)
+                    }
                 }
                 put("defrost", options.defrost)
                 put("heating1", options.heating1Code())

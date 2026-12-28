@@ -3,6 +3,7 @@ package com.quicklink.hyundai
 import com.quicklink.hyundai.model.ClimateOptions
 import com.quicklink.hyundai.model.DefaultPresets
 import com.quicklink.hyundai.model.QuickActionType
+import com.quicklink.hyundai.model.TempScale
 import com.quicklink.hyundai.model.WidgetSlot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -12,27 +13,29 @@ import org.junit.Test
 class WidgetClimateModelTest {
 
     @Test
-    fun hotAndColdWidgetsKeepIndependentTempAndTiming() {
+    fun hotAndColdWidgetsKeepIndependentTempAndTimingIncludingLoAndHi() {
         val defaultClimate = ClimateOptions(temperatureF = 72, durationMinutes = 10)
         val coldSlot = WidgetSlot(
             actionType = QuickActionType.START_COLD,
             customLabel = "Cold Start",
-            customClimate = DefaultPresets.coldClimate(tempF = 63, durationMinutes = 5)
+            customClimate = DefaultPresets.coldClimate(tempF = TempScale.LO, durationMinutes = 5)
         )
         val hotSlot = WidgetSlot(
             actionType = QuickActionType.START_HOT,
             customLabel = "Hot Start",
-            customClimate = DefaultPresets.hotClimate(tempF = 80, durationMinutes = 8)
+            customClimate = DefaultPresets.hotClimate(tempF = TempScale.HI, durationMinutes = 8)
         )
 
         val coldResolved = coldSlot.resolveClimate(defaultClimate, emptyList())
         val hotResolved = hotSlot.resolveClimate(defaultClimate, emptyList())
 
-        assertEquals(63, coldResolved.temperatureF)
+        assertEquals(TempScale.LO, coldResolved.temperatureF)
+        assertEquals("LO", coldResolved.formattedTemp())
         assertEquals(5, coldResolved.durationMinutes)
         assertFalse(coldResolved.defrost)
 
-        assertEquals(80, hotResolved.temperatureF)
+        assertEquals(TempScale.HI, hotResolved.temperatureF)
+        assertEquals("HI", hotResolved.formattedTemp())
         assertEquals(8, hotResolved.durationMinutes)
         assertTrue(hotResolved.defrost)
         assertEquals(1, hotResolved.heating1Code())

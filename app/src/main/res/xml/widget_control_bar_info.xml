@@ -3,6 +3,7 @@
     android:configure="com.quicklink.hyundai.widget.WidgetConfigActivity"
     android:description="@string/widget_control_bar_desc"
     android:initialLayout="@layout/widget_control_bar"
+    android:previewLayout="@layout/widget_control_bar"
     android:minWidth="250dp"
     android:minHeight="64dp"
     android:minResizeWidth="180dp"
@@ -12,4 +13,4 @@
     android:targetCellHeight="1"
     android:updatePeriodMillis="1800000"
     android:widgetCategory="home_screen"
-    android:widgetFeatures="reconfigurable" />
+    android:widgetFeatures="reconfigurable|configuration_optional" />

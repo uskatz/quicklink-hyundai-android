@@ -20,8 +20,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 /**
- * Coordinates authentication, token refresh, vehicle commands, favorites, and Demo Mode.
- * Shared by both the Compose UI and Android Home Screen Widgets (via WorkManager).
+ * Coordinates authentication, token refresh, vehicle commands (including auto-lock before remote start),
+ * favorites, and Demo Mode. Shared by both the Compose UI and Android Home Screen Widgets.
  */
 class BlueLinkRepository(
     private val context: Context,
@@ -132,7 +132,6 @@ class BlueLinkRepository(
             store.saveVehicles(vehicles)
             val primary = vehicles.first()
             store.saveSelectedVehicleId(primary.regId)
-            // Fetch initial cached status so the dashboard populates right away
             runCatching {
                 val status = api.getVehicleStatus(credentials, token, primary, forceRefresh = false)
                 store.saveVehicleStatus(primary.regId, status)
@@ -150,7 +149,7 @@ class BlueLinkRepository(
             ?: return Result.failure(IllegalStateException("No vehicle selected."))
 
         if (store.isDemoMode()) {
-            delay(450)
+            delay(400)
             val existing = store.getVehicleStatus(vehicle.regId) ?: VehicleStatus(
                 isLocked = true,
                 engineRunning = false,
@@ -174,7 +173,10 @@ class BlueLinkRepository(
         }
     }
 
-    suspend fun executeSlot(slot: WidgetSlot): CommandResult {
+    suspend fun executeSlot(
+        slot: WidgetSlot,
+        onProgress: ((String) -> Unit)? = null
+    ): CommandResult {
         val favorites = store.getFavorites()
         val activeClimate = store.getActiveClimateOptions()
         return when (slot.actionType) {
@@ -182,21 +184,21 @@ class BlueLinkRepository(
             QuickActionType.UNLOCK -> unlockVehicle()
             QuickActionType.START_HOT -> {
                 val climate = slot.resolveClimate(activeClimate, favorites)
-                startVehicle(climate, slot.resolveLabel(favorites))
+                startVehicle(climate, slot.resolveLabel(favorites), onProgress)
             }
             QuickActionType.START_COLD -> {
                 val climate = slot.resolveClimate(activeClimate, favorites)
-                startVehicle(climate, slot.resolveLabel(favorites))
+                startVehicle(climate, slot.resolveLabel(favorites), onProgress)
             }
             QuickActionType.START_DEFAULT -> {
                 val climate = slot.customClimate ?: activeClimate
-                startVehicle(climate, slot.customLabel?.takeIf { it.isNotBlank() } ?: "Engine")
+                startVehicle(climate, slot.customLabel?.takeIf { it.isNotBlank() } ?: "Engine", onProgress)
             }
             QuickActionType.START_FAVORITE -> {
                 val preset = favorites.firstOrNull { it.id == slot.favoriteId }
                 val climate = slot.customClimate ?: preset?.climate ?: activeClimate
                 val label = slot.customLabel?.takeIf { it.isNotBlank() } ?: preset?.name ?: "Engine"
-                startVehicle(climate, label)
+                startVehicle(climate, label, onProgress)
             }
             QuickActionType.STOP_ENGINE -> stopVehicle()
             QuickActionType.HORN_LIGHTS -> hornAndLights()
@@ -213,10 +215,10 @@ class BlueLinkRepository(
 
     suspend fun lockVehicle(): CommandResult {
         val vehicle = getSelectedVehicle()
-            ?: return CommandResult(false, "Sign in to QuickLink first.")
+            ?: return CommandResult(false, "Open QuickLink and sign in first.")
 
         if (store.isDemoMode()) {
-            delay(600)
+            delay(500)
             updateLocalStatus(vehicle) { it.copy(isLocked = true) }
             return CommandResult(true, "Doors locked", confirmed = true)
         }
@@ -236,10 +238,10 @@ class BlueLinkRepository(
 
     suspend fun unlockVehicle(): CommandResult {
         val vehicle = getSelectedVehicle()
-            ?: return CommandResult(false, "Sign in to QuickLink first.")
+            ?: return CommandResult(false, "Open QuickLink and sign in first.")
 
         if (store.isDemoMode()) {
-            delay(600)
+            delay(500)
             updateLocalStatus(vehicle) { it.copy(isLocked = false) }
             return CommandResult(true, "Doors unlocked", confirmed = true)
         }
@@ -257,12 +259,30 @@ class BlueLinkRepository(
         }
     }
 
-    suspend fun startVehicle(options: ClimateOptions, label: String = "Engine"): CommandResult {
+    /**
+     * Starts the vehicle with the requested [options].
+     * Hyundai requires doors to be locked before remote start succeeds, so if the car is
+     * currently unlocked (or lock state is unknown), this automatically locks the car first,
+     * waits for lock completion, and then sends the remote start command.
+     */
+    suspend fun startVehicle(
+        options: ClimateOptions,
+        label: String = "Engine",
+        onProgress: ((String) -> Unit)? = null
+    ): CommandResult {
         val vehicle = getSelectedVehicle()
-            ?: return CommandResult(false, "Sign in to QuickLink first.")
+            ?: return CommandResult(false, "Open QuickLink and sign in first.")
+        val tempLabel = options.formattedTemp()
 
         if (store.isDemoMode()) {
-            delay(800)
+            val wasUnlocked = store.getVehicleStatus(vehicle.regId)?.isLocked != true
+            if (wasUnlocked) {
+                onProgress?.invoke("Locking doors first...")
+                delay(450)
+                updateLocalStatus(vehicle) { it.copy(isLocked = true) }
+            }
+            onProgress?.invoke("Starting ($tempLabel • ${options.durationMinutes}m)...")
+            delay(650)
             updateLocalStatus(vehicle) {
                 it.copy(
                     isLocked = true,
@@ -274,10 +294,43 @@ class BlueLinkRepository(
                     steeringWheelHeatOn = options.steeringWheelHeat
                 )
             }
-            return CommandResult(true, "$label started (${options.temperatureF}°F)", confirmed = true)
+            val msg = if (wasUnlocked) {
+                "Locked & $label started ($tempLabel, ${options.durationMinutes}m)"
+            } else {
+                "$label started ($tempLabel, ${options.durationMinutes}m)"
+            }
+            return CommandResult(true, msg, confirmed = true)
         }
 
         return runCommand("Start") { credentials, token ->
+            // 1. Check current lock state (use cached cloud status if unknown or stale > 2 min)
+            var currentStatus = store.getVehicleStatus(vehicle.regId)
+            val isStale = currentStatus == null ||
+                (System.currentTimeMillis() - currentStatus.fetchedAtEpochMs) > 120_000L
+            if (currentStatus?.isLocked == null || isStale) {
+                runCatching {
+                    val fetched = api.getVehicleStatus(credentials, token, vehicle, forceRefresh = false)
+                    store.saveVehicleStatus(vehicle.regId, fetched)
+                    currentStatus = fetched
+                }
+            }
+
+            // 2. If not locked (or lock state still unknown), lock doors first!
+            var autoLocked = false
+            if (currentStatus?.isLocked != true) {
+                onProgress?.invoke("Locking doors first...")
+                val lockTxId = api.lockDoors(credentials, token, vehicle)
+                if (!lockTxId.isNullOrBlank()) {
+                    pollIfAvailable(credentials, token, vehicle, lockTxId, maxAttempts = 10)
+                } else {
+                    delay(3_000L)
+                }
+                updateLocalStatus(vehicle) { it.copy(isLocked = true) }
+                autoLocked = true
+            }
+
+            // 3. Now send remote engine start with this widget/preset's exact temperature & timer
+            onProgress?.invoke("Starting ($tempLabel • ${options.durationMinutes}m)...")
             val txId = api.startEngine(credentials, token, vehicle, options)
             val confirmed = pollIfAvailable(credentials, token, vehicle, txId)
             updateLocalStatus(vehicle) {
@@ -291,9 +344,11 @@ class BlueLinkRepository(
                     steeringWheelHeatOn = options.steeringWheelHeat
                 )
             }
+            val prefix = if (autoLocked) "Locked & " else ""
+            val verb = if (confirmed) "started" else "sent"
             CommandResult(
                 success = true,
-                message = if (confirmed) "$label started (${options.temperatureF}°F)" else "Start sent (${options.temperatureF}°F)",
+                message = "$prefix$label $verb ($tempLabel, ${options.durationMinutes}m)",
                 actionId = txId,
                 confirmed = confirmed
             )
@@ -302,10 +357,10 @@ class BlueLinkRepository(
 
     suspend fun stopVehicle(): CommandResult {
         val vehicle = getSelectedVehicle()
-            ?: return CommandResult(false, "Sign in to QuickLink first.")
+            ?: return CommandResult(false, "Open QuickLink and sign in first.")
 
         if (store.isDemoMode()) {
-            delay(600)
+            delay(500)
             updateLocalStatus(vehicle) {
                 it.copy(engineRunning = false, climateOn = false)
             }
@@ -329,10 +384,10 @@ class BlueLinkRepository(
 
     suspend fun hornAndLights(): CommandResult {
         val vehicle = getSelectedVehicle()
-            ?: return CommandResult(false, "Sign in to QuickLink first.")
+            ?: return CommandResult(false, "Open QuickLink and sign in first.")
 
         if (store.isDemoMode()) {
-            delay(500)
+            delay(450)
             return CommandResult(true, "Horn & lights triggered", confirmed = true)
         }
 
@@ -343,7 +398,8 @@ class BlueLinkRepository(
                 success = true,
                 message = if (confirmed) "Horn & lights active" else "Horn & lights sent",
                 actionId = txId,
-                confirmed = confirmed
+                confirmed = confirmed,
+                serviceType = "HORN_AND_LIGHTS"
             )
         }
     }
@@ -353,7 +409,8 @@ class BlueLinkRepository(
         token: AuthToken,
         vehicle: Vehicle,
         txId: String?,
-        serviceType: String = "REMOTE_POLL"
+        serviceType: String = "REMOTE_POLL",
+        maxAttempts: Int = 15
     ): Boolean {
         if (txId.isNullOrBlank()) return false
         val status = api.pollActionStatus(
@@ -362,11 +419,11 @@ class BlueLinkRepository(
             vehicle = vehicle,
             transactionId = txId,
             serviceType = serviceType,
-            maxAttempts = 15,
+            maxAttempts = maxAttempts,
             pollIntervalMs = 2_000L
         )
         if (status == ActionPollStatus.FAILED) {
-            throw HyundaiApiException("Vehicle rejected the remote command. Make sure all doors/hood are closed and the car is parked.")
+            throw HyundaiApiException("Vehicle rejected the remote command. Make sure doors/hood are closed and the car is parked.")
         }
         return status == ActionPollStatus.SUCCESS
     }

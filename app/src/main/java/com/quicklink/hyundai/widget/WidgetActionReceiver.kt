@@ -4,19 +4,20 @@ import android.appwidget.AppWidgetManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.work.Data
 import androidx.work.ExistingWorkPolicy
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.OutOfQuotaPolicy
 import androidx.work.WorkManager
 import com.quicklink.hyundai.data.BlueLinkRepository
 import com.quicklink.hyundai.model.DefaultPresets
 import com.quicklink.hyundai.model.QuickActionType
+import com.quicklink.hyundai.model.TempScale
 import com.quicklink.hyundai.model.WidgetKind
 import com.quicklink.hyundai.model.WidgetSlot
 
 /**
- * Handles 1-tap widget clicks AND instant on-widget temperature (-/+) and timer adjustments.
+ * Handles 1-tap widget clicks AND instant on-widget temperature (LO..62..82..HI) and timer changes.
  */
 class WidgetActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -29,7 +30,7 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 val delta = intent.getIntExtra(EXTRA_TEMP_DELTA, 0)
                 if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && delta != 0) {
                     updateClimateSlot(context, appWidgetId, kind) { climate ->
-                        climate.copy(temperatureF = (climate.temperatureF + delta).coerceIn(62, 82))
+                        climate.copy(temperatureF = TempScale.clamp(climate.temperatureF + delta))
                     }
                 }
             }
@@ -50,6 +51,13 @@ class WidgetActionReceiver : BroadcastReceiver() {
                 val favoriteId = intent.getStringExtra(EXTRA_FAVORITE_ID)
                 val customLabel = intent.getStringExtra(EXTRA_CUSTOM_LABEL)
 
+                val actionType = runCatching { QuickActionType.valueOf(actionTypeName) }
+                    .getOrDefault(QuickActionType.UNLOCK)
+                val label = customLabel?.takeIf { it.isNotBlank() } ?: actionType.defaultLabel
+
+                // Immediate visual + toast confirmation that the tap registered
+                Toast.makeText(context.applicationContext, "QuickLink: $label...", Toast.LENGTH_SHORT).show()
+
                 if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
                     val repo = BlueLinkRepository.getInstance(context)
                     val existing = repo.store.getWidgetConfig(appWidgetId) ?: WidgetUpdater.defaultConfig(appWidgetId, kind)
@@ -66,16 +74,24 @@ class WidgetActionReceiver : BroadcastReceiver() {
                     .putString(EXTRA_CUSTOM_LABEL, customLabel)
                     .build()
 
+                // Use standard OneTimeWorkRequest (avoid setExpedited crashes on OEMs/Android <12)
                 val workRequest = OneTimeWorkRequestBuilder<WidgetCommandWorker>()
                     .setInputData(inputData)
-                    .setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST)
                     .build()
 
-                WorkManager.getInstance(context).enqueueUniqueWork(
-                    "quicklink_widget_cmd_$appWidgetId",
-                    ExistingWorkPolicy.REPLACE,
-                    workRequest
-                )
+                runCatching {
+                    WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+                        "quicklink_widget_cmd_$appWidgetId",
+                        ExistingWorkPolicy.REPLACE,
+                        workRequest
+                    )
+                }.onFailure { err ->
+                    Toast.makeText(
+                        context.applicationContext,
+                        "QuickLink error: ${err.message ?: "Could not start command"}",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }
     }

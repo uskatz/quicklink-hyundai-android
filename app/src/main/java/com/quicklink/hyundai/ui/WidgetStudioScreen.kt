@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.AcUnit
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Campaign
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DirectionsCar
 import androidx.compose.material.icons.rounded.LocalFireDepartment
 import androidx.compose.material.icons.rounded.Lock
@@ -41,6 +42,8 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -64,6 +67,7 @@ import com.quicklink.hyundai.model.DefaultPresets
 import com.quicklink.hyundai.model.FavoritePreset
 import com.quicklink.hyundai.model.QuickActionType
 import com.quicklink.hyundai.model.SeatLevel
+import com.quicklink.hyundai.model.TempScale
 import com.quicklink.hyundai.model.Vehicle
 import com.quicklink.hyundai.model.VehicleStatus
 import com.quicklink.hyundai.model.WidgetConfig
@@ -71,9 +75,16 @@ import com.quicklink.hyundai.model.WidgetKind
 import com.quicklink.hyundai.model.WidgetSlot
 import com.quicklink.hyundai.ui.theme.BorderLight
 import com.quicklink.hyundai.ui.theme.BrandBlue
+import com.quicklink.hyundai.ui.theme.BrandBlueSoft
 import com.quicklink.hyundai.ui.theme.ColdAccent
 import com.quicklink.hyundai.ui.theme.ColdBorder
 import com.quicklink.hyundai.ui.theme.ColdSoft
+import com.quicklink.hyundai.ui.theme.Crimson
+import com.quicklink.hyundai.ui.theme.CrimsonSoft
+import com.quicklink.hyundai.ui.theme.Emerald
+import com.quicklink.hyundai.ui.theme.EmeraldSoft
+import com.quicklink.hyundai.ui.theme.GoldAccent
+import com.quicklink.hyundai.ui.theme.GoldSoft
 import com.quicklink.hyundai.ui.theme.HotAccent
 import com.quicklink.hyundai.ui.theme.HotBorder
 import com.quicklink.hyundai.ui.theme.HotSoft
@@ -82,6 +93,7 @@ import com.quicklink.hyundai.ui.theme.SurfaceWhite
 import com.quicklink.hyundai.ui.theme.TextPrimary
 import com.quicklink.hyundai.ui.theme.TextSecondary
 import com.quicklink.hyundai.ui.theme.parseHexColor
+import kotlin.math.roundToInt
 
 fun actionIcon(actionType: QuickActionType): ImageVector = when (actionType) {
     QuickActionType.LOCK -> Icons.Rounded.Lock
@@ -103,12 +115,12 @@ fun WidgetStudioScreen(
     favorites: List<FavoritePreset>,
     onRequestPinWidget: (WidgetConfig) -> Unit
 ) {
-    // Independent Cold & Hot widget settings right in the studio
-    var coldTemp by remember { mutableIntStateOf(64) }
+    // Full LO (61) -> 62..82 -> HI (83) range for Cold & Hot widgets
+    var coldTemp by remember { mutableIntStateOf(TempScale.LO) }
     var coldMinutes by remember { mutableIntStateOf(10) }
     var coldSeatCool by remember { mutableStateOf(true) }
 
-    var hotTemp by remember { mutableIntStateOf(78) }
+    var hotTemp by remember { mutableIntStateOf(TempScale.HI) }
     var hotMinutes by remember { mutableIntStateOf(10) }
     var hotDefrost by remember { mutableStateOf(true) }
     var hotWheelAndSeat by remember { mutableStateOf(true) }
@@ -117,14 +129,7 @@ fun WidgetStudioScreen(
     var multiKind by remember { mutableStateOf(WidgetKind.CONTROL_BAR) }
     val multiSlots = remember {
         mutableStateListOf<WidgetSlot>().apply {
-            addAll(
-                listOf(
-                    WidgetSlot(QuickActionType.LOCK),
-                    WidgetSlot(QuickActionType.UNLOCK),
-                    WidgetSlot(QuickActionType.START_COLD, customLabel = "Cold", customClimate = DefaultPresets.coldClimate()),
-                    WidgetSlot(QuickActionType.START_HOT, customLabel = "Hot", customClimate = DefaultPresets.hotClimate())
-                )
-            )
+            addAll(DefaultPresets.defaultControlBarSlots())
         }
     }
     var selectedSlotIndex by remember { mutableIntStateOf(0) }
@@ -143,24 +148,24 @@ fun WidgetStudioScreen(
                     color = TextPrimary
                 )
                 Text(
-                    text = "Add separate Cold & Hot widgets — each lets you adjust temperature and run time right on your home screen.",
+                    text = "Set any temperature from LO (Max Cold) to HI (Max Hot) and run time. Start widgets automatically lock your car first if unlocked.",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
             }
         }
 
-        // 1. Cold Start Widget Builder Card
+        // 1. Cold Start Widget Builder Card (Full LO..HI range)
         item {
             ClimateWidgetBuilderCard(
                 title = "Cold Start Widget",
-                subtitle = "Cool down cabin • adjust °F & timer right on the widget",
+                subtitle = "Auto-locks if unlocked • adjust LO–HI & timer right on the widget",
                 icon = Icons.Rounded.AcUnit,
                 accent = ColdAccent,
                 softBg = ColdSoft,
                 borderColor = ColdBorder,
                 tempF = coldTemp,
-                onTempChange = { coldTemp = it.coerceIn(62, 82) },
+                onTempChange = { coldTemp = TempScale.clamp(it) },
                 durationMinutes = coldMinutes,
                 onDurationChange = { coldMinutes = it.coerceIn(1, 10) },
                 extraChips = {
@@ -201,24 +206,24 @@ fun WidgetStudioScreen(
             )
         }
 
-        // 2. Hot Start Widget Builder Card
+        // 2. Hot Start Widget Builder Card (Full LO..HI range)
         item {
             ClimateWidgetBuilderCard(
                 title = "Hot Start Widget",
-                subtitle = "Warm up cabin • adjust °F & timer right on the widget",
+                subtitle = "Auto-locks if unlocked • adjust LO–HI & timer right on the widget",
                 icon = Icons.Rounded.LocalFireDepartment,
                 accent = HotAccent,
                 softBg = HotSoft,
                 borderColor = HotBorder,
                 tempF = hotTemp,
-                onTempChange = { hotTemp = it.coerceIn(62, 82) },
+                onTempChange = { hotTemp = TempScale.clamp(it) },
                 durationMinutes = hotMinutes,
                 onDurationChange = { hotMinutes = it.coerceIn(1, 10) },
                 extraChips = {
                     FilterChip(
                         selected = hotDefrost,
                         onClick = { hotDefrost = !hotDefrost },
-                        label = { Text("Defrost") }
+                        label = { Text("Front & Rear Defrost") }
                     )
                     FilterChip(
                         selected = hotWheelAndSeat,
@@ -257,7 +262,7 @@ fun WidgetStudioScreen(
             )
         }
 
-        // 3. Instant 1-Tap Action Buttons (Lock, Unlock, Stop, Horn)
+        // 3. Visual App-Style 1-Tap Action Widget Cards (Lock, Unlock, Stop, Horn)
         item {
             Surface(
                 shape = RoundedCornerShape(22.dp),
@@ -269,59 +274,97 @@ fun WidgetStudioScreen(
             ) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        text = "Quick 1-Tap Buttons",
+                        text = "1-Tap Function Widgets",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = TextPrimary
                     )
                     Text(
-                        text = "Tap any button below to pin it right onto your home screen:",
+                        text = "Tap any function card below to add it as a 1-tap home screen widget:",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextSecondary
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        val quickButtons = listOf(
-                            WidgetSlot(QuickActionType.LOCK, customLabel = "Lock Car"),
-                            WidgetSlot(QuickActionType.UNLOCK, customLabel = "Unlock Car"),
-                            WidgetSlot(QuickActionType.STOP_ENGINE, customLabel = "Stop Car"),
-                            WidgetSlot(QuickActionType.HORN_LIGHTS, customLabel = "Horn & Lights")
-                        )
-                        quickButtons.forEach { slot ->
-                            val accent = parseHexColor(slot.resolveAccentHex(favorites))
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = accent.copy(alpha = 0.1f),
-                                modifier = Modifier
-                                    .border(1.dp, accent.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        onRequestPinWidget(
-                                            WidgetConfig(
-                                                appWidgetId = -1,
-                                                kind = WidgetKind.SINGLE_BUTTON,
-                                                title = slot.resolveLabel(favorites),
-                                                slots = listOf(slot)
-                                            )
-                                        )
-                                    }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(actionIcon(slot.actionType), null, tint = accent, modifier = Modifier.size(17.dp))
-                                    Spacer(Modifier.width(6.dp))
-                                    Text(
-                                        text = slot.resolveLabel(favorites),
-                                        color = TextPrimary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 13.sp
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        WidgetFunctionPickerTile(
+                            title = "Lock Car",
+                            subtitle = "1-tap lock doors",
+                            icon = Icons.Rounded.Lock,
+                            accent = BrandBlue,
+                            softBg = BrandBlueSoft,
+                            selected = false,
+                            onClick = {
+                                onRequestPinWidget(
+                                    WidgetConfig(
+                                        appWidgetId = -1,
+                                        kind = WidgetKind.SINGLE_BUTTON,
+                                        title = "Lock",
+                                        slots = listOf(WidgetSlot(QuickActionType.LOCK, customLabel = "Lock"))
                                     )
-                                }
-                            }
-                        }
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        WidgetFunctionPickerTile(
+                            title = "Unlock Car",
+                            subtitle = "1-tap unlock doors",
+                            icon = Icons.Rounded.LockOpen,
+                            accent = Emerald,
+                            softBg = EmeraldSoft,
+                            selected = false,
+                            onClick = {
+                                onRequestPinWidget(
+                                    WidgetConfig(
+                                        appWidgetId = -1,
+                                        kind = WidgetKind.SINGLE_BUTTON,
+                                        title = "Unlock",
+                                        slots = listOf(WidgetSlot(QuickActionType.UNLOCK, customLabel = "Unlock"))
+                                    )
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+                        WidgetFunctionPickerTile(
+                            title = "Stop Car",
+                            subtitle = "Turn off engine",
+                            icon = Icons.Rounded.StopCircle,
+                            accent = Crimson,
+                            softBg = CrimsonSoft,
+                            selected = false,
+                            onClick = {
+                                onRequestPinWidget(
+                                    WidgetConfig(
+                                        appWidgetId = -1,
+                                        kind = WidgetKind.SINGLE_BUTTON,
+                                        title = "Stop Car",
+                                        slots = listOf(WidgetSlot(QuickActionType.STOP_ENGINE, customLabel = "Stop Car"))
+                                    )
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        WidgetFunctionPickerTile(
+                            title = "Horn & Lights",
+                            subtitle = "Find parked car",
+                            icon = Icons.Rounded.Campaign,
+                            accent = GoldAccent,
+                            softBg = GoldSoft,
+                            selected = false,
+                            onClick = {
+                                onRequestPinWidget(
+                                    WidgetConfig(
+                                        appWidgetId = -1,
+                                        kind = WidgetKind.SINGLE_BUTTON,
+                                        title = "Horn & Lights",
+                                        slots = listOf(WidgetSlot(QuickActionType.HORN_LIGHTS, customLabel = "Horn"))
+                                    )
+                                )
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
             }
@@ -358,7 +401,7 @@ fun WidgetStudioScreen(
                         )
                     }
 
-                    // Light preview of the 4-slot widget
+                    // Live preview of the 4-slot widget
                     Surface(
                         shape = RoundedCornerShape(18.dp),
                         color = SurfaceSubtle,
@@ -425,37 +468,52 @@ fun WidgetStudioScreen(
                     }
 
                     Text(
-                        text = "Tap a slot above, then pick its action (Slot #${selectedSlotIndex + 1}):",
+                        text = "Tap a button above, then choose what Slot #${selectedSlotIndex + 1} does:",
                         style = MaterialTheme.typography.bodySmall,
                         color = BrandBlue
                     )
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val options = listOf(
-                            WidgetSlot(QuickActionType.LOCK),
-                            WidgetSlot(QuickActionType.UNLOCK),
-                            WidgetSlot(
-                                QuickActionType.START_COLD,
-                                customLabel = "Cold ${coldTemp}°",
-                                customClimate = DefaultPresets.coldClimate(coldTemp, coldMinutes)
-                            ),
-                            WidgetSlot(
-                                QuickActionType.START_HOT,
-                                customLabel = "Hot ${hotTemp}°",
-                                customClimate = DefaultPresets.hotClimate(hotTemp, hotMinutes)
-                            ),
-                            WidgetSlot(QuickActionType.STOP_ENGINE),
-                            WidgetSlot(QuickActionType.HORN_LIGHTS)
-                        )
-                        options.forEach { candidate ->
-                            FilterChip(
-                                selected = multiSlots[selectedSlotIndex].actionType == candidate.actionType,
-                                onClick = { multiSlots[selectedSlotIndex] = candidate },
-                                label = { Text(candidate.resolveLabel(favorites), fontSize = 12.sp) }
-                            )
+                    val slotOptions = listOf(
+                        WidgetSlot(QuickActionType.LOCK),
+                        WidgetSlot(QuickActionType.UNLOCK),
+                        WidgetSlot(
+                            QuickActionType.START_COLD,
+                            customLabel = "Cold ${TempScale.formatShort(coldTemp)}",
+                            customClimate = DefaultPresets.coldClimate(coldTemp, coldMinutes)
+                        ),
+                        WidgetSlot(
+                            QuickActionType.START_HOT,
+                            customLabel = "Hot ${TempScale.formatShort(hotTemp)}",
+                            customClimate = DefaultPresets.hotClimate(hotTemp, hotMinutes)
+                        ),
+                        WidgetSlot(QuickActionType.STOP_ENGINE),
+                        WidgetSlot(QuickActionType.HORN_LIGHTS)
+                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        slotOptions.chunked(2).forEach { pair ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+                                pair.forEach { candidate ->
+                                    val accent = parseHexColor(candidate.resolveAccentHex(favorites))
+                                    val isChosen = multiSlots[selectedSlotIndex].actionType == candidate.actionType
+                                    WidgetFunctionPickerTile(
+                                        title = candidate.resolveLabel(favorites),
+                                        subtitle = when (candidate.actionType) {
+                                            QuickActionType.START_COLD -> "${TempScale.format(coldTemp)} • ${coldMinutes}m"
+                                            QuickActionType.START_HOT -> "${TempScale.format(hotTemp)} • ${hotMinutes}m"
+                                            QuickActionType.LOCK -> "Lock doors"
+                                            QuickActionType.UNLOCK -> "Unlock doors"
+                                            QuickActionType.STOP_ENGINE -> "Turn off engine"
+                                            else -> "Find my car"
+                                        },
+                                        icon = actionIcon(candidate.actionType),
+                                        accent = accent,
+                                        softBg = accent.copy(alpha = 0.12f),
+                                        selected = isChosen,
+                                        onClick = { multiSlots[selectedSlotIndex] = candidate },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
                         }
                     }
 
@@ -485,6 +543,66 @@ fun WidgetStudioScreen(
         }
 
         item { Spacer(Modifier.height(20.dp)) }
+    }
+}
+
+@Composable
+fun WidgetFunctionPickerTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    accent: Color,
+    softBg: Color,
+    selected: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (selected) softBg.copy(alpha = 0.7f) else SurfaceWhite,
+        modifier = modifier
+            .border(
+                width = if (selected) 1.8.dp else 1.dp,
+                color = if (selected) accent else BorderLight,
+                shape = RoundedCornerShape(18.dp)
+            )
+            .clickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (selected) SurfaceWhite else softBg),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    color = TextPrimary,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = subtitle,
+                    color = TextSecondary,
+                    fontSize = 11.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            if (selected) {
+                Icon(Icons.Rounded.CheckCircle, null, tint = accent, modifier = Modifier.size(18.dp))
+            }
+        }
     }
 }
 
@@ -531,7 +649,7 @@ private fun ClimateWidgetBuilderCard(
                 }
             }
 
-            // Live Home Screen Widget Preview (mirrors the exact interactive on-widget layout)
+            // Live Home Screen Widget Preview
             Surface(
                 shape = RoundedCornerShape(18.dp),
                 color = softBg,
@@ -561,7 +679,7 @@ private fun ClimateWidgetBuilderCard(
                             ) {
                                 Icon(Icons.Rounded.Timer, null, tint = accent, modifier = Modifier.size(13.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("${durationMinutes}m", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text("${durationMinutes} min", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                             }
                         }
                     }
@@ -586,7 +704,7 @@ private fun ClimateWidgetBuilderCard(
                                 Icon(Icons.Rounded.Remove, contentDescription = "Cooler", tint = accent, modifier = Modifier.size(16.dp))
                             }
                             Text(
-                                text = "${tempF}°F",
+                                text = TempScale.format(tempF),
                                 fontSize = 24.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 color = TextPrimary
@@ -619,7 +737,55 @@ private fun ClimateWidgetBuilderCard(
                 }
             }
 
-            // Per-widget run duration chips (exact timing!)
+            // Full Temperature Range Slider (LO -> 62..82 -> HI) + Quick LO / HI buttons
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Temperature: ${TempScale.format(tempF)}",
+                        color = TextPrimary,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
+                    Text(
+                        text = TempScale.describe(tempF),
+                        color = accent,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 12.sp
+                    )
+                }
+                Slider(
+                    value = TempScale.clamp(tempF).toFloat(),
+                    onValueChange = { onTempChange(it.roundToInt()) },
+                    valueRange = TempScale.LO.toFloat()..TempScale.HI.toFloat(),
+                    steps = 21,
+                    colors = SliderDefaults.colors(
+                        thumbColor = accent,
+                        activeTrackColor = accent,
+                        inactiveTrackColor = SurfaceSubtle
+                    )
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    FilterChip(
+                        selected = tempF <= TempScale.LO,
+                        onClick = { onTempChange(TempScale.LO) },
+                        label = { Text("LO (Max Cold)", fontSize = 12.sp) }
+                    )
+                    FilterChip(
+                        selected = tempF >= TempScale.HI,
+                        onClick = { onTempChange(TempScale.HI) },
+                        label = { Text("HI (Max Hot)", fontSize = 12.sp) }
+                    )
+                }
+            }
+
+            // Per-widget run duration chips
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -629,7 +795,7 @@ private fun ClimateWidgetBuilderCard(
                     FilterChip(
                         selected = durationMinutes == mins,
                         onClick = { onDurationChange(mins) },
-                        label = { Text("${mins} min", fontSize = 12.sp) }
+                        label = { Text("${mins}m", fontSize = 12.sp) }
                     )
                 }
             }

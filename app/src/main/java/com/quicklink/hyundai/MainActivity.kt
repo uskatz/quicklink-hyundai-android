@@ -63,5 +63,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.syncFromStorage()
+        com.quicklink.hyundai.widget.WidgetUpdater.refreshAllWidgets(this)
     }
 }

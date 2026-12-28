@@ -5,27 +5,42 @@ import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.CoroutineWorker
+import androidx.work.ForegroundInfo
 import androidx.work.WorkerParameters
 import com.quicklink.hyundai.QuickLinkApplication
 import com.quicklink.hyundai.R
 import com.quicklink.hyundai.data.BlueLinkRepository
+import com.quicklink.hyundai.model.CommandResult
 import com.quicklink.hyundai.model.QuickActionType
 import com.quicklink.hyundai.model.WidgetKind
 import com.quicklink.hyundai.model.WidgetSlot
 import kotlinx.coroutines.delay
 
 /**
- * Executes Blue Link remote commands triggered from Home Screen widgets reliably in the background,
- * always honoring that specific widget's saved temperature and run timer.
+ * Executes Blue Link remote commands triggered from Home Screen widgets in the background,
+ * including auto-locking unlocked cars before starting and showing live progress on the widget.
  */
 class WidgetCommandWorker(
     appContext: Context,
     params: WorkerParameters
 ) : CoroutineWorker(appContext, params) {
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        val notification = NotificationCompat.Builder(applicationContext, QuickLinkApplication.CHANNEL_WIDGET_STATUS)
+            .setSmallIcon(R.drawable.ic_widget_car)
+            .setContentTitle("QuickLink")
+            .setContentText("Sending command to your Hyundai...")
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .build()
+        return ForegroundInfo(FOREGROUND_NOTIFICATION_ID, notification)
+    }
 
     override suspend fun doWork(): Result {
         val appWidgetId = inputData.getInt(WidgetActionReceiver.EXTRA_WIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
@@ -40,7 +55,6 @@ class WidgetCommandWorker(
 
         val repo = BlueLinkRepository.getInstance(applicationContext)
 
-        // Prefer the persisted slot on this widget so live on-widget temp/timer changes are always respected
         val savedSlot = if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && slotIndex in 0..3) {
             repo.store.getWidgetConfig(appWidgetId)?.slots?.getOrNull(slotIndex)
         } else {
@@ -52,20 +66,19 @@ class WidgetCommandWorker(
             customLabel = customLabel
         )
 
-        val commandResult = repo.executeSlot(slot)
-        val shortStatus = if (commandResult.success) "✓ ${commandResult.message}" else "✕ ${commandResult.message}"
-
-        if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID) {
-            val current = repo.store.getWidgetConfig(appWidgetId) ?: WidgetUpdater.defaultConfig(appWidgetId, kind)
-            repo.store.saveWidgetConfig(
-                current.copy(
-                    isBusy = false,
-                    lastStatusText = shortStatus,
-                    lastStatusAtEpochMs = System.currentTimeMillis()
-                )
-            )
+        val commandResult = try {
+            repo.executeSlot(slot) { progressText ->
+                updateWidgetBanner(repo, appWidgetId, kind, isBusy = true, statusText = progressText)
+            }
+        } catch (e: Exception) {
+            CommandResult(false, e.message ?: "Command failed")
         }
+
+        val shortStatus = if (commandResult.success) "✓ ${commandResult.message}" else "✕ ${commandResult.message}"
+        updateWidgetBanner(repo, appWidgetId, kind, isBusy = false, statusText = shortStatus)
         WidgetUpdater.refreshAllWidgets(applicationContext)
+
+        showToastOnMain(if (commandResult.success) commandResult.message else "QuickLink: ${commandResult.message}")
         postConfirmationNotification(
             title = repo.getSelectedVehicle()?.nickname ?: "QuickLink",
             message = commandResult.message
@@ -86,6 +99,36 @@ class WidgetCommandWorker(
         }
 
         return Result.success()
+    }
+
+    private fun updateWidgetBanner(
+        repo: BlueLinkRepository,
+        appWidgetId: Int,
+        kind: WidgetKind,
+        isBusy: Boolean,
+        statusText: String
+    ) {
+        if (appWidgetId == AppWidgetManager.INVALID_APPWIDGET_ID) return
+        val current = repo.store.getWidgetConfig(appWidgetId) ?: WidgetUpdater.defaultConfig(appWidgetId, kind)
+        repo.store.saveWidgetConfig(
+            current.copy(
+                isBusy = isBusy,
+                lastStatusText = statusText,
+                lastStatusAtEpochMs = System.currentTimeMillis()
+            )
+        )
+        WidgetUpdater.updateWidget(
+            applicationContext,
+            AppWidgetManager.getInstance(applicationContext),
+            appWidgetId,
+            kind
+        )
+    }
+
+    private fun showToastOnMain(message: String) {
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(applicationContext, message, Toast.LENGTH_SHORT).show()
+        }
     }
 
     private fun postConfirmationNotification(title: String, message: String) {
@@ -111,5 +154,6 @@ class WidgetCommandWorker(
 
     companion object {
         private const val NOTIFICATION_ID = 4102
+        private const val FOREGROUND_NOTIFICATION_ID = 4103
     }
 }
