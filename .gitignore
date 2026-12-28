@@ -14,3 +14,5 @@ captures/
 *.jks
 
 .kotlin/
+
+!releases/QuickLink-Hyundai-USA.apk
