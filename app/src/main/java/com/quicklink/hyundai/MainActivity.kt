@@ -13,7 +13,7 @@ import com.quicklink.hyundai.ui.HomeScreen
 import com.quicklink.hyundai.ui.LoginScreen
 import com.quicklink.hyundai.ui.MainViewModel
 import com.quicklink.hyundai.ui.theme.QuickLinkTheme
-import com.quicklink.hyundai.widget.WidgetPinHelper
+import com.quicklink.hyundai.widget.QuickLinkLauncherWidgetProvider
 
 class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
@@ -40,21 +40,20 @@ class MainActivity : ComponentActivity() {
                         state = state,
                         onSelectVehicle = viewModel::selectVehicle,
                         onRefreshStatus = viewModel::refreshStatus,
-                        onLock = viewModel::lockDoors,
-                        onUnlock = viewModel::unlockDoors,
-                        onStartCar = viewModel::startWithCurrentClimate,
-                        onStopCar = viewModel::stopEngine,
-                        onHornLights = viewModel::hornAndLights,
-                        onRunFavorite = viewModel::runFavorite,
-                        onUpdateClimate = viewModel::updateClimate,
-                        onSaveFavorite = viewModel::saveFavorite,
-                        onDeleteFavorite = viewModel::deleteFavorite,
-                        onRequestPinWidget = { config ->
-                            val result = WidgetPinHelper.requestPinWidget(this, config)
-                            viewModel.showBanner(result.message, isError = !result.supported)
+                        onRunBoxAction = viewModel::runBoxAction,
+                        onAdjustBoxTemp = viewModel::adjustBoxTemp,
+                        onCycleBoxTimer = viewModel::cycleBoxTimer,
+                        onSaveBox = viewModel::saveBox,
+                        onDeleteBox = viewModel::deleteBox,
+                        onMoveBox = viewModel::moveBox,
+                        onCycleBoxSize = viewModel::cycleBoxSize,
+                        onResetDashboard = viewModel::resetDashboard,
+                        onPinLauncherWidget = {
+                            val (ok, msg) = QuickLinkLauncherWidgetProvider.requestPin(this)
+                            viewModel.showBanner(msg, isError = !ok)
                             window.decorView.postDelayed(
-                                { com.quicklink.hyundai.widget.WidgetUpdater.refreshAllWidgets(applicationContext) },
-                                2_500L
+                                { QuickLinkLauncherWidgetProvider.refreshAll(applicationContext) },
+                                2_000L
                             )
                         },
                         onSignOut = viewModel::signOut
@@ -67,6 +66,6 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         viewModel.syncFromStorage()
-        com.quicklink.hyundai.widget.WidgetUpdater.refreshAllWidgets(this)
+        QuickLinkLauncherWidgetProvider.refreshAll(this)
     }
 }

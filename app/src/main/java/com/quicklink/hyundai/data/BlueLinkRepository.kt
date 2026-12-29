@@ -52,6 +52,18 @@ class BlueLinkRepository(
         return store.getVehicleStatus(v.regId)
     }
 
+    fun getDashboardBoxes(): List<com.quicklink.hyundai.model.DashboardBox> = store.getDashboardBoxes()
+
+    fun saveDashboardBoxes(boxes: List<com.quicklink.hyundai.model.DashboardBox>) {
+        store.saveDashboardBoxes(boxes)
+    }
+
+    fun resetDashboardBoxes(): List<com.quicklink.hyundai.model.DashboardBox> {
+        val defaults = com.quicklink.hyundai.model.DefaultPresets.initialDashboardBoxes()
+        store.saveDashboardBoxes(defaults)
+        return defaults
+    }
+
     fun getFavorites(): List<FavoritePreset> = store.getFavorites()
 
     fun saveFavorite(preset: FavoritePreset): List<FavoritePreset> {

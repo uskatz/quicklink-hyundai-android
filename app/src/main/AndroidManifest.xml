@@ -3,7 +3,6 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".QuickLinkApplication"
@@ -24,110 +23,17 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".widget.WidgetConfigActivity"
-            android:exported="true"
-            android:theme="@style/Theme.QuickLink">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
-            </intent-filter>
-        </activity>
-
-        <!-- Foreground translucent runner launched directly when tapping any widget action -->
-        <activity
-            android:name=".widget.WidgetRunActivity"
-            android:exported="true"
-            android:excludeFromRecents="true"
-            android:launchMode="singleInstance"
-            android:noHistory="true"
-            android:taskAffinity=""
-            android:theme="@style/Theme.QuickLink.Translucent" />
-
+        <!-- Simple, 100%-reliable 1-tap Home Screen Launcher Widget -->
         <receiver
-            android:name=".widget.WidgetActionReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.quicklink.hyundai.ACTION_RUN_WIDGET_COMMAND" />
-                <action android:name="com.quicklink.hyundai.ACTION_ADJUST_WIDGET_TEMP" />
-                <action android:name="com.quicklink.hyundai.ACTION_CYCLE_WIDGET_TIMER" />
-            </intent-filter>
-        </receiver>
-
-        <receiver
-            android:name=".widget.WidgetPinReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="com.quicklink.hyundai.ACTION_WIDGET_PINNED" />
-            </intent-filter>
-        </receiver>
-
-        <!-- Dedicated Hot Start Widget (with on-widget LO..HI and timer controls) -->
-        <receiver
-            android:name=".widget.HotStartWidgetProvider"
+            android:name=".widget.QuickLinkLauncherWidgetProvider"
             android:exported="true"
-            android:label="@string/widget_hot_start_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.quicklink.hyundai.ACTION_ADJUST_WIDGET_TEMP" />
-                <action android:name="com.quicklink.hyundai.ACTION_CYCLE_WIDGET_TIMER" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_hot_start_info" />
-        </receiver>
-
-        <!-- Dedicated Cold Start Widget (with on-widget LO..HI and timer controls) -->
-        <receiver
-            android:name=".widget.ColdStartWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_cold_start_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="com.quicklink.hyundai.ACTION_ADJUST_WIDGET_TEMP" />
-                <action android:name="com.quicklink.hyundai.ACTION_CYCLE_WIDGET_TIMER" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_cold_start_info" />
-        </receiver>
-
-        <!-- Single Quick Action Button (1x1 / 2x1) -->
-        <receiver
-            android:name=".widget.QuickActionButtonWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_single_action_name">
+            android:label="@string/widget_quick_open_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/widget_single_action_info" />
-        </receiver>
-
-        <!-- Quick Control Bar (4x1) -->
-        <receiver
-            android:name=".widget.QuickControlBarWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_control_bar_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_control_bar_info" />
-        </receiver>
-
-        <!-- Car Command Card (4x2) -->
-        <receiver
-            android:name=".widget.VehicleDashboardWidgetProvider"
-            android:exported="true"
-            android:label="@string/widget_dashboard_name">
-            <intent-filter>
-                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-            </intent-filter>
-            <meta-data
-                android:name="android.appwidget.provider"
-                android:resource="@xml/widget_dashboard_info" />
+                android:resource="@xml/widget_quick_open_info" />
         </receiver>
 
     </application>

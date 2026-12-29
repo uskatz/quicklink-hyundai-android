@@ -7,17 +7,17 @@ import androidx.security.crypto.MasterKey
 import com.quicklink.hyundai.model.AuthToken
 import com.quicklink.hyundai.model.ClimateOptions
 import com.quicklink.hyundai.model.Credentials
+import com.quicklink.hyundai.model.DashboardBox
 import com.quicklink.hyundai.model.DefaultPresets
 import com.quicklink.hyundai.model.FavoritePreset
 import com.quicklink.hyundai.model.Vehicle
 import com.quicklink.hyundai.model.VehicleStatus
-import com.quicklink.hyundai.model.WidgetConfig
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
 /**
- * Persists sensitive credentials and tokens inside Android Keystore-backed
- * [EncryptedSharedPreferences], and non-sensitive app/widget state in standard preferences.
+ * Persists credentials/tokens inside Android Keystore-backed [EncryptedSharedPreferences],
+ * and customizable dashboard boxes, vehicle cache, and settings in standard preferences.
  */
 class SecurePreferencesStore(context: Context) {
     private val json = Json {
@@ -112,6 +112,21 @@ class SecurePreferencesStore(context: Context) {
             .getOrDefault(emptyMap())
     }
 
+    fun getDashboardBoxes(): List<DashboardBox> {
+        val raw = appPrefs.getString(KEY_DASHBOARD_BOXES, null)
+        if (raw == null) {
+            val defaults = DefaultPresets.initialDashboardBoxes()
+            saveDashboardBoxes(defaults)
+            return defaults
+        }
+        return runCatching { json.decodeFromString<List<DashboardBox>>(raw) }
+            .getOrElse { DefaultPresets.initialDashboardBoxes() }
+    }
+
+    fun saveDashboardBoxes(boxes: List<DashboardBox>) {
+        appPrefs.edit().putString(KEY_DASHBOARD_BOXES, json.encodeToString(boxes)).apply()
+    }
+
     fun getActiveClimateOptions(): ClimateOptions {
         val raw = appPrefs.getString(KEY_ACTIVE_CLIMATE, null) ?: return ClimateOptions()
         return runCatching { json.decodeFromString<ClimateOptions>(raw) }.getOrDefault(ClimateOptions())
@@ -122,43 +137,13 @@ class SecurePreferencesStore(context: Context) {
     }
 
     fun getFavorites(): List<FavoritePreset> {
-        val raw = appPrefs.getString(KEY_FAVORITES, null)
-        if (raw == null) {
-            val defaults = DefaultPresets.initialFavorites()
-            saveFavorites(defaults)
-            return defaults
-        }
+        val raw = appPrefs.getString(KEY_FAVORITES, null) ?: return DefaultPresets.initialFavorites()
         return runCatching { json.decodeFromString<List<FavoritePreset>>(raw) }
             .getOrElse { DefaultPresets.initialFavorites() }
     }
 
     fun saveFavorites(favorites: List<FavoritePreset>) {
         appPrefs.edit().putString(KEY_FAVORITES, json.encodeToString(favorites)).apply()
-    }
-
-    fun getWidgetConfig(appWidgetId: Int): WidgetConfig? {
-        val raw = appPrefs.getString("$KEY_WIDGET_PREFIX$appWidgetId", null) ?: return null
-        return runCatching { json.decodeFromString<WidgetConfig>(raw) }.getOrNull()
-    }
-
-    fun saveWidgetConfig(config: WidgetConfig) {
-        appPrefs.edit()
-            .putString("$KEY_WIDGET_PREFIX${config.appWidgetId}", json.encodeToString(config))
-            .apply()
-    }
-
-    fun deleteWidgetConfig(appWidgetId: Int) {
-        appPrefs.edit().remove("$KEY_WIDGET_PREFIX$appWidgetId").apply()
-    }
-
-    fun savePendingPinConfig(config: WidgetConfig) {
-        appPrefs.edit().putString(KEY_PENDING_PIN_WIDGET, json.encodeToString(config)).apply()
-    }
-
-    fun consumePendingPinConfig(): WidgetConfig? {
-        val raw = appPrefs.getString(KEY_PENDING_PIN_WIDGET, null) ?: return null
-        appPrefs.edit().remove(KEY_PENDING_PIN_WIDGET).apply()
-        return runCatching { json.decodeFromString<WidgetConfig>(raw) }.getOrNull()
     }
 
     companion object {
@@ -171,9 +156,8 @@ class SecurePreferencesStore(context: Context) {
         private const val KEY_VEHICLES = "vehicles_json"
         private const val KEY_SELECTED_VEHICLE_ID = "selected_vehicle_id"
         private const val KEY_STATUS_MAP = "vehicle_status_map"
+        private const val KEY_DASHBOARD_BOXES = "dashboard_boxes_v2"
         private const val KEY_ACTIVE_CLIMATE = "active_climate_options"
         private const val KEY_FAVORITES = "favorites_json"
-        private const val KEY_WIDGET_PREFIX = "widget_cfg_"
-        private const val KEY_PENDING_PIN_WIDGET = "pending_pin_widget"
     }
 }

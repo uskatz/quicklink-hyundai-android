@@ -1,14 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">QuickLink</string>
-    <string name="widget_hot_start_name">QuickLink Hot Start</string>
-    <string name="widget_hot_start_desc">Warm-up widget with on-widget temperature &amp; run timer controls.</string>
-    <string name="widget_cold_start_name">QuickLink Cold Start</string>
-    <string name="widget_cold_start_desc">Cool-down widget with on-widget temperature &amp; run timer controls.</string>
-    <string name="widget_single_action_name">QuickLink 1-Tap Button</string>
-    <string name="widget_single_action_desc">One-tap button to lock, unlock, stop, or start your Hyundai.</string>
-    <string name="widget_control_bar_name">QuickLink Control Bar</string>
-    <string name="widget_control_bar_desc">4 customizable quick buttons for your Hyundai on your home screen.</string>
-    <string name="widget_dashboard_name">QuickLink Car Card</string>
-    <string name="widget_dashboard_desc">Vehicle status plus 4 customizable one-tap controls.</string>
+    <string name="widget_quick_open_name">QuickLink Launcher</string>
+    <string name="widget_quick_open_desc">1-tap home screen widget that opens your QuickLink car dashboard instantly.</string>
 </resources>

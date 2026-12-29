@@ -1,17 +1,15 @@
-# QuickLink for Hyundai Blue Link (USA)
+# QuickLink for Hyundai Blue Link (USA) — v2.0.0
 
-A clean, light, simple native Android app (Kotlin + Jetpack Compose) with **1-tap remote controls**, **favorites**, and **interactive Hot & Cold Android Home Screen widgets** for Hyundai USA Gas & Hybrid vehicles.
+A **Glassy 3D Balloon** native Android app for Hyundai Blue Link (USA) Gas & Hybrid vehicles featuring a **fully customizable in-app Bento Dashboard** and a **simple, 100%-reliable 1-tap Home Screen Launcher Widget**.
 
 ### Direct APK Download
-**[Download QuickLink-Hyundai-USA.apk (v1.1.0)](https://github.com/uskatz/quicklink-hyundai-android/raw/main/releases/QuickLink-Hyundai-USA.apk)**
+**[Download QuickLink-Hyundai-USA.apk (v2.0.0)](https://github.com/uskatz/quicklink-hyundai-android/raw/main/releases/QuickLink-Hyundai-USA.apk)**
 
-## What's Included
-- **Sign in once, skip repeated PIN prompts**: Credentials and 4-digit Blue Link PIN stay encrypted on-device with **Android Keystore (`EncryptedSharedPreferences`)** and connect directly to Hyundai USA (`api.telematics.hyundaiusa.com`).
-- **Light, Clean, Simple 2-Tab Navigation**:
-  - **My Car**: Live status bar (Doors, Engine, Fuel), big 1-tap **Start**, **Stop**, **Lock**, **Unlock**, **Temperature & Run Timer** stepper, and **Favorites** right on the home screen.
-  - **Widgets**: Build and pin widgets directly to your home screen.
-- **Interactive Hot & Cold Start Home Screen Widgets**:
-  - Pin **two separate widgets** — one for **Cold Start** ❄️ and one for **Hot Start** 🔥 (or as many as you want!).
-  - Adjust each widget's **temperature (`−` / `°F` / `+`)** and **engine run timer (`3m / 5m / 8m / 10m`)** directly on the widget on your home screen, then tap **Start**.
-  - Plus 1-Tap Lock/Unlock/Stop buttons, 4-Button Control Bar, and Car Command Card in a light frosted style.
-- **Demo Mode**: Try everything and test widgets before signing in.
+## Highlights
+- **Glassy 3D Balloon Typography & Liquid-Glass Boxes**: Iconic Apple `"hello"`-style flowing script (`Pacifico`) and inflated rounded 3D balloon lettering (`Fredoka`) with layered glossy highlights and frosted glass cards.
+- **Customize Every Box, Size & Position Inside the App**:
+  - Choose **Small (`1×1`)**, **Tall (`1×2`)**, **Wide (`2×1`)**, or **Big (`2×2`)** for any box.
+  - Tap **Customize** (or long-press any box) to **move boxes anywhere**, **resize**, **add**, **edit**, or **delete** them.
+  - Customize **function** (**Hot Start**, **Cold Start**, **Start Car**, **Lock**, **Unlock**, **Stop**, **Horn & Lights**, **Car Status**), **title**, **3D font style**, **8 glass color palettes**, **full `LO` → `62°F–82°F` → `HI` temperature**, **`1–10 min` timer**, defrost/wheel/seat options, inline `−`/`+` & timer controls, and an optional **secondary corner button** (e.g., **Unlock** right inside a Big **Hot Start** box!).
+- **Auto-Lock Before Start**: Checks your doors first — locks automatically if unlocked, or starts immediately if already locked.
+- **Simple 1-Tap Home Screen Launcher Widget**: One clean glassy widget on your phone's home screen that opens QuickLink instantaneously.

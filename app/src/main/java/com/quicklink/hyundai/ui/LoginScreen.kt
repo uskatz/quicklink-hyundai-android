@@ -111,16 +111,19 @@ fun LoginScreen(
 
             Spacer(Modifier.height(16.dp))
 
-            Text(
-                text = "QuickLink",
-                style = MaterialTheme.typography.headlineLarge,
-                fontWeight = FontWeight.Bold,
-                color = TextPrimary
+            GlassyBalloonText(
+                text = "hello",
+                fontStyle = com.quicklink.hyundai.model.BoxFontStyle.HELLO_SCRIPT,
+                fontSize = 46.sp,
+                primaryColor = BrandBlue,
+                highlightColor = Color(0xFF7DD3FC),
+                deepColor = Color(0xFF1E3A8A)
             )
             Spacer(Modifier.height(4.dp))
             Text(
-                text = "1-tap remote start, climate & home screen widgets\nfor Hyundai Blue Link (USA)",
+                text = "QuickLink for Hyundai Blue Link (USA)",
                 style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.SemiBold,
                 color = TextSecondary,
                 textAlign = TextAlign.Center
             )

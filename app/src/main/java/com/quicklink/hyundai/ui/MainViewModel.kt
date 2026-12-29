@@ -4,12 +4,13 @@ import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.quicklink.hyundai.data.BlueLinkRepository
-import com.quicklink.hyundai.model.ClimateOptions
+import com.quicklink.hyundai.model.BoxActionType
 import com.quicklink.hyundai.model.CommandResult
-import com.quicklink.hyundai.model.FavoritePreset
+import com.quicklink.hyundai.model.DashboardBox
+import com.quicklink.hyundai.model.TempScale
 import com.quicklink.hyundai.model.Vehicle
 import com.quicklink.hyundai.model.VehicleStatus
-import com.quicklink.hyundai.widget.WidgetUpdater
+import com.quicklink.hyundai.widget.QuickLinkLauncherWidgetProvider
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -23,8 +24,7 @@ data class MainUiState(
     val vehicles: List<Vehicle> = emptyList(),
     val selectedVehicle: Vehicle? = null,
     val status: VehicleStatus? = null,
-    val climateOptions: ClimateOptions = ClimateOptions(),
-    val favorites: List<FavoritePreset> = emptyList(),
+    val dashboardBoxes: List<DashboardBox> = emptyList(),
     val isSigningIn: Boolean = false,
     val authError: String? = null,
     val isRefreshingStatus: Boolean = false,
@@ -53,8 +53,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             vehicles = repo.getVehicles(),
             selectedVehicle = selected,
             status = repo.getCachedStatus(selected),
-            climateOptions = repo.getActiveClimateOptions(),
-            favorites = repo.getFavorites()
+            dashboardBoxes = repo.getDashboardBoxes()
         )
     }
 
@@ -67,8 +66,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 vehicles = repo.getVehicles(),
                 selectedVehicle = selected,
                 status = repo.getCachedStatus(selected),
-                climateOptions = repo.getActiveClimateOptions(),
-                favorites = repo.getFavorites()
+                dashboardBoxes = repo.getDashboardBoxes()
             )
         }
     }
@@ -88,12 +86,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             vehicles = vehicles,
                             selectedVehicle = primary,
                             status = repo.getCachedStatus(primary),
-                            favorites = repo.getFavorites(),
+                            dashboardBoxes = repo.getDashboardBoxes(),
                             bannerMessage = "Connected to Hyundai Blue Link",
                             bannerIsError = false
                         )
                     }
-                    WidgetUpdater.refreshAllWidgets(getApplication())
+                    QuickLinkLauncherWidgetProvider.refreshAll(getApplication())
                     autoClearBanner()
                 },
                 onFailure = { error ->
@@ -118,12 +116,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 vehicles = listOf(vehicle),
                 selectedVehicle = vehicle,
                 status = repo.getCachedStatus(vehicle),
-                favorites = repo.getFavorites(),
-                bannerMessage = "Demo Mode active — tap any control or pin a widget to test!",
+                dashboardBoxes = repo.getDashboardBoxes(),
+                bannerMessage = "Demo Mode ready — customize any box or tap to test!",
                 bannerIsError = false
             )
         }
-        WidgetUpdater.refreshAllWidgets(getApplication())
+        QuickLinkLauncherWidgetProvider.refreshAll(getApplication())
         autoClearBanner()
     }
 
@@ -133,11 +131,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             MainUiState(
                 isSignedIn = false,
                 isDemoMode = false,
-                climateOptions = repo.getActiveClimateOptions(),
-                favorites = repo.getFavorites()
+                dashboardBoxes = repo.getDashboardBoxes()
             )
         }
-        WidgetUpdater.refreshAllWidgets(getApplication())
+        QuickLinkLauncherWidgetProvider.refreshAll(getApplication())
     }
 
     fun selectVehicle(regId: String) {
@@ -149,7 +146,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 status = repo.getCachedStatus(selected)
             )
         }
-        WidgetUpdater.refreshAllWidgets(getApplication())
+        QuickLinkLauncherWidgetProvider.refreshAll(getApplication())
         refreshStatus(forceRefresh = false)
     }
 
@@ -167,7 +164,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                             bannerIsError = false
                         )
                     }
-                    WidgetUpdater.refreshAllWidgets(getApplication())
+                    QuickLinkLauncherWidgetProvider.refreshAll(getApplication())
                     if (forceRefresh) autoClearBanner()
                 },
                 onFailure = { err ->
@@ -184,57 +181,94 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun lockDoors() = runVehicleAction("lock", "Locking doors...") { repo.lockVehicle() }
+    fun runBoxAction(box: DashboardBox, runSecondary: Boolean = false) {
+        val action = if (runSecondary && box.secondaryAction != null) box.secondaryAction else box.actionType
+        val commandKey = if (runSecondary) "${box.id}:sec" else box.id
 
-    fun unlockDoors() = runVehicleAction("unlock", "Unlocking doors...") { repo.unlockVehicle() }
-
-    fun startWithCurrentClimate() {
-        val options = _uiState.value.climateOptions
-        runVehicleAction("start", "Starting car (${options.formattedTemp()})...") { onProgress ->
-            repo.startVehicle(options, "Engine", onProgress)
+        when (action) {
+            BoxActionType.CAR_STATUS -> refreshStatus(forceRefresh = true)
+            BoxActionType.LOCK -> runVehicleAction(commandKey, "Locking doors...") { repo.lockVehicle() }
+            BoxActionType.UNLOCK -> runVehicleAction(commandKey, "Unlocking doors...") { repo.unlockVehicle() }
+            BoxActionType.STOP_ENGINE -> runVehicleAction(commandKey, "Stopping engine...") { repo.stopVehicle() }
+            BoxActionType.HORN_LIGHTS -> runVehicleAction(commandKey, "Triggering horn & lights...") { repo.hornAndLights() }
+            BoxActionType.START_HOT,
+            BoxActionType.START_COLD,
+            BoxActionType.START_CUSTOM -> {
+                val climate = box.resolvedClimate(repo.getActiveClimateOptions())
+                val label = box.title.ifBlank { action.defaultLabel }
+                runVehicleAction(commandKey, "Starting $label (${climate.formattedTemp()})...") { onProgress ->
+                    repo.startVehicle(climate, label, onProgress)
+                }
+            }
         }
     }
 
-    fun stopEngine() = runVehicleAction("stop", "Stopping engine...") { repo.stopVehicle() }
-
-    fun hornAndLights() = runVehicleAction("horn", "Triggering horn & lights...") { repo.hornAndLights() }
-
-    fun runFavorite(preset: FavoritePreset) {
-        runVehicleAction("fav:${preset.id}", "Starting ${preset.name}...") { onProgress ->
-            repo.startVehicle(preset.climate, preset.name, onProgress)
+    fun adjustBoxTemp(boxId: String, delta: Int) {
+        val updated = _uiState.value.dashboardBoxes.map { box ->
+            if (box.id == boxId) {
+                val base = box.resolvedClimate(repo.getActiveClimateOptions())
+                box.copy(climate = base.copy(temperatureF = TempScale.clamp(base.temperatureF + delta)))
+            } else {
+                box
+            }
         }
+        persistBoxes(updated)
     }
 
-    fun updateClimate(transform: (ClimateOptions) -> ClimateOptions) {
-        val updated = transform(_uiState.value.climateOptions)
-        repo.saveActiveClimateOptions(updated)
-        _uiState.update { it.copy(climateOptions = updated) }
+    fun cycleBoxTimer(boxId: String) {
+        val steps = listOf(3, 5, 8, 10)
+        val updated = _uiState.value.dashboardBoxes.map { box ->
+            if (box.id == boxId) {
+                val base = box.resolvedClimate(repo.getActiveClimateOptions())
+                val next = steps.firstOrNull { it > base.durationMinutes } ?: steps.first()
+                box.copy(climate = base.copy(durationMinutes = next))
+            } else {
+                box
+            }
+        }
+        persistBoxes(updated)
     }
 
-    fun saveFavorite(preset: FavoritePreset) {
-        val updated = repo.saveFavorite(preset)
-        _uiState.update {
-            it.copy(
-                favorites = updated,
-                bannerMessage = "Saved favorite \"${preset.name}\"",
-                bannerIsError = false
-            )
+    fun saveBox(box: DashboardBox) {
+        val current = _uiState.value.dashboardBoxes.toMutableList()
+        val existingIdx = current.indexOfFirst { it.id == box.id }
+        if (existingIdx >= 0) {
+            current[existingIdx] = box
+        } else {
+            current.add(0, box)
         }
-        WidgetUpdater.refreshAllWidgets(getApplication())
-        autoClearBanner()
+        persistBoxes(current)
+        showBanner("Saved \"${box.title}\"")
     }
 
-    fun deleteFavorite(presetId: String) {
-        val updated = repo.deleteFavorite(presetId)
-        _uiState.update {
-            it.copy(
-                favorites = updated,
-                bannerMessage = "Favorite removed",
-                bannerIsError = false
-            )
+    fun deleteBox(boxId: String) {
+        val updated = _uiState.value.dashboardBoxes.filterNot { it.id == boxId }
+        persistBoxes(updated)
+        showBanner("Box removed")
+    }
+
+    fun moveBox(boxId: String, delta: Int) {
+        val list = _uiState.value.dashboardBoxes.toMutableList()
+        val idx = list.indexOfFirst { it.id == boxId }
+        if (idx < 0) return
+        val target = (idx + delta).coerceIn(0, list.lastIndex)
+        if (target == idx) return
+        val item = list.removeAt(idx)
+        list.add(target, item)
+        persistBoxes(list)
+    }
+
+    fun cycleBoxSize(boxId: String) {
+        val updated = _uiState.value.dashboardBoxes.map { box ->
+            if (box.id == boxId) box.copy(size = box.size.next()) else box
         }
-        WidgetUpdater.refreshAllWidgets(getApplication())
-        autoClearBanner()
+        persistBoxes(updated)
+    }
+
+    fun resetDashboard() {
+        val defaults = repo.resetDashboardBoxes()
+        _uiState.update { it.copy(dashboardBoxes = defaults) }
+        showBanner("Dashboard reset to default boxes")
     }
 
     fun showBanner(message: String, isError: Boolean = false) {
@@ -242,8 +276,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         autoClearBanner()
     }
 
-    fun dismissBanner() {
-        _uiState.update { it.copy(bannerMessage = null, bannerIsError = false) }
+    private fun persistBoxes(boxes: List<DashboardBox>) {
+        repo.saveDashboardBoxes(boxes)
+        _uiState.update { it.copy(dashboardBoxes = boxes) }
     }
 
     private fun runVehicleAction(
@@ -272,7 +307,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     bannerIsError = !result.success
                 )
             }
-            WidgetUpdater.refreshAllWidgets(getApplication())
+            QuickLinkLauncherWidgetProvider.refreshAll(getApplication())
             autoClearBanner()
         }
     }

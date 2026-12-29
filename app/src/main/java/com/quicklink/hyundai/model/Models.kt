@@ -30,11 +30,11 @@ object TempScale {
     }
 
     fun describe(value: Int): String = when {
-        value <= LO -> "Max Cold (LO)"
-        value >= HI -> "Max Hot (HI)"
+        value <= LO -> "Max Cold"
+        value >= HI -> "Max Hot"
         value <= 67 -> "Cool A/C"
         value >= 75 -> "Warm Heat"
-        else -> "Comfortable"
+        else -> "Comfort"
     }
 }
 
@@ -135,7 +135,7 @@ data class ClimateOptions(
     fun summary(): String {
         val parts = mutableListOf(formattedTemp(), "${durationMinutes} min")
         if (defrost) parts += "Defrost"
-        if (rearWindowAndMirrors) parts += "Rear Heat"
+        if (rearWindowAndMirrors) parts += "Rear"
         if (steeringWheelHeat) parts += "Wheel"
         if (driverSeat != SeatLevel.OFF) parts += "Drv ${driverSeat.label}"
         if (passengerSeat != SeatLevel.OFF) parts += "Pass ${passengerSeat.label}"
@@ -143,6 +143,83 @@ data class ClimateOptions(
     }
 }
 
+@Serializable
+enum class BoxSize(val label: String, val columns: Int, val minHeightDp: Int) {
+    SMALL("Small 1×1", 1, 134),
+    TALL("Tall 1×2", 1, 214),
+    WIDE("Wide 2×1", 2, 128),
+    BIG("Big 2×2", 2, 224);
+
+    fun next(): BoxSize {
+        val all = entries
+        return all[(ordinal + 1) % all.size]
+    }
+}
+
+@Serializable
+enum class BoxFontStyle(val label: String) {
+    BALLOON_3D("3D Balloon"),
+    HELLO_SCRIPT("Hello Script"),
+    CLEAN("Clean")
+}
+
+@Serializable
+enum class BoxColorPalette(
+    val label: String,
+    val primaryHex: String,
+    val highlightHex: String,
+    val deepHex: String,
+    val surfaceTopHex: String,
+    val surfaceBottomHex: String,
+    val borderHex: String
+) {
+    SUNSET_HOT("Hot Coral", "#F97316", "#FDBA74", "#C2410C", "#FFF9F4", "#FFEDE0", "#FDBA74"),
+    ARCTIC_COLD("Cold Sky", "#0284C7", "#7DD3FC", "#0369A1", "#F4FBFF", "#E0F2FE", "#7DD3FC"),
+    COBALT_BLUE("Hyundai Blue", "#2563EB", "#93C5FD", "#1D4ED8", "#F5F9FF", "#E2EEFF", "#93C5FD"),
+    MINT_EMERALD("Mint Green", "#10B981", "#6EE7B7", "#047857", "#F2FDF9", "#DCFCE7", "#6EE7B7"),
+    ROSE_STOP("Rose Red", "#EF4444", "#FCA5A5", "#B91C1C", "#FFF5F5", "#FEE2E2", "#FCA5A5"),
+    ROYAL_VIOLET("Glass Violet", "#8B5CF6", "#C4B5FD", "#6D28D9", "#FAF8FF", "#EDE9FE", "#C4B5FD"),
+    CHAMPAGNE_GOLD("Solar Gold", "#D97706", "#FDE047", "#92400E", "#FFFDF2", "#FEF3C7", "#FCD34D"),
+    FROST_PEARL("Frosted Pearl", "#334155", "#94A3B8", "#0F172A", "#FFFFFF", "#F1F5F9", "#CBD5E1")
+}
+
+@Serializable
+enum class BoxActionType(val defaultLabel: String, val isStartAction: Boolean = false) {
+    START_HOT("Hot Start", isStartAction = true),
+    START_COLD("Cold Start", isStartAction = true),
+    START_CUSTOM("Start Car", isStartAction = true),
+    STOP_ENGINE("Stop"),
+    LOCK("Lock"),
+    UNLOCK("Unlock"),
+    HORN_LIGHTS("Horn & Lights"),
+    CAR_STATUS("Car Status")
+}
+
+/**
+ * A fully customizable in-app dashboard widget box.
+ */
+@Serializable
+data class DashboardBox(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val actionType: BoxActionType,
+    val size: BoxSize = BoxSize.SMALL,
+    val palette: BoxColorPalette = BoxColorPalette.COBALT_BLUE,
+    val fontStyle: BoxFontStyle = BoxFontStyle.BALLOON_3D,
+    val climate: ClimateOptions? = null,
+    val secondaryAction: BoxActionType? = null,
+    val showInlineControls: Boolean = true
+) {
+    fun resolvedClimate(fallback: ClimateOptions = ClimateOptions()): ClimateOptions {
+        return climate ?: when (actionType) {
+            BoxActionType.START_HOT -> DefaultPresets.hotClimate()
+            BoxActionType.START_COLD -> DefaultPresets.coldClimate()
+            else -> fallback
+        }
+    }
+}
+
+// Legacy / shared enums kept for repository & tests
 @Serializable
 data class FavoritePreset(
     val id: String = UUID.randomUUID().toString(),
@@ -181,14 +258,6 @@ data class WidgetSlot(
         return actionType.defaultLabel
     }
 
-    fun resolveAccentHex(favorites: List<FavoritePreset>): String {
-        if (!accentHex.isNullOrBlank()) return accentHex
-        if (actionType == QuickActionType.START_FAVORITE && favoriteId != null) {
-            return favorites.firstOrNull { it.id == favoriteId }?.accentHex ?: actionType.defaultAccentHex
-        }
-        return actionType.defaultAccentHex
-    }
-
     fun resolveClimate(defaultOptions: ClimateOptions, favorites: List<FavoritePreset>): ClimateOptions {
         if (customClimate != null) return customClimate
         return when (actionType) {
@@ -199,26 +268,6 @@ data class WidgetSlot(
         }
     }
 }
-
-@Serializable
-enum class WidgetKind {
-    CLIMATE_HOT,
-    CLIMATE_COLD,
-    SINGLE_BUTTON,
-    CONTROL_BAR,
-    DASHBOARD_CARD
-}
-
-@Serializable
-data class WidgetConfig(
-    val appWidgetId: Int,
-    val kind: WidgetKind,
-    val title: String = "QuickLink",
-    val slots: List<WidgetSlot>,
-    val lastStatusText: String? = null,
-    val lastStatusAtEpochMs: Long? = null,
-    val isBusy: Boolean = false
-)
 
 @Serializable
 data class CommandResult(
@@ -260,38 +309,73 @@ object DefaultPresets {
         durationMinutes = durationMinutes.coerceIn(1, 10)
     )
 
-    fun initialFavorites(): List<FavoritePreset> = listOf(
-        FavoritePreset(
-            id = "preset-hot",
-            name = "Hot Start (HI)",
-            iconKey = "flame",
-            accentHex = "#EA580C",
-            climate = hotClimate(TempScale.HI, 10)
+    fun initialDashboardBoxes(): List<DashboardBox> = listOf(
+        DashboardBox(
+            id = "box-hot-big",
+            title = "Hot Start",
+            actionType = BoxActionType.START_HOT,
+            size = BoxSize.BIG,
+            palette = BoxColorPalette.SUNSET_HOT,
+            fontStyle = BoxFontStyle.HELLO_SCRIPT,
+            climate = hotClimate(TempScale.HI, 10),
+            secondaryAction = BoxActionType.UNLOCK,
+            showInlineControls = true
         ),
-        FavoritePreset(
-            id = "preset-cold",
-            name = "Cold Start (LO)",
-            iconKey = "snowflake",
-            accentHex = "#0284C7",
-            climate = coldClimate(TempScale.LO, 10)
+        DashboardBox(
+            id = "box-cold-big",
+            title = "Cold Start",
+            actionType = BoxActionType.START_COLD,
+            size = BoxSize.BIG,
+            palette = BoxColorPalette.ARCTIC_COLD,
+            fontStyle = BoxFontStyle.HELLO_SCRIPT,
+            climate = coldClimate(TempScale.LO, 10),
+            secondaryAction = BoxActionType.UNLOCK,
+            showInlineControls = true
         ),
-        FavoritePreset(
-            id = "preset-quick",
-            name = "Quick Start",
-            iconKey = "bolt",
-            accentHex = "#059669",
-            climate = ClimateOptions(
-                temperatureF = 72,
-                climateOn = true,
-                durationMinutes = 10
-            )
+        DashboardBox(
+            id = "box-lock",
+            title = "Lock",
+            actionType = BoxActionType.LOCK,
+            size = BoxSize.SMALL,
+            palette = BoxColorPalette.COBALT_BLUE,
+            fontStyle = BoxFontStyle.BALLOON_3D
+        ),
+        DashboardBox(
+            id = "box-unlock",
+            title = "Unlock",
+            actionType = BoxActionType.UNLOCK,
+            size = BoxSize.SMALL,
+            palette = BoxColorPalette.MINT_EMERALD,
+            fontStyle = BoxFontStyle.BALLOON_3D
+        ),
+        DashboardBox(
+            id = "box-stop",
+            title = "Stop",
+            actionType = BoxActionType.STOP_ENGINE,
+            size = BoxSize.SMALL,
+            palette = BoxColorPalette.ROSE_STOP,
+            fontStyle = BoxFontStyle.BALLOON_3D
+        ),
+        DashboardBox(
+            id = "box-horn",
+            title = "Horn",
+            actionType = BoxActionType.HORN_LIGHTS,
+            size = BoxSize.SMALL,
+            palette = BoxColorPalette.CHAMPAGNE_GOLD,
+            fontStyle = BoxFontStyle.BALLOON_3D
+        ),
+        DashboardBox(
+            id = "box-status",
+            title = "Car Status",
+            actionType = BoxActionType.CAR_STATUS,
+            size = BoxSize.WIDE,
+            palette = BoxColorPalette.FROST_PEARL,
+            fontStyle = BoxFontStyle.BALLOON_3D
         )
     )
 
-    fun defaultControlBarSlots(): List<WidgetSlot> = listOf(
-        WidgetSlot(QuickActionType.LOCK),
-        WidgetSlot(QuickActionType.UNLOCK),
-        WidgetSlot(QuickActionType.START_COLD, customLabel = "Cold", customClimate = coldClimate()),
-        WidgetSlot(QuickActionType.START_HOT, customLabel = "Hot", customClimate = hotClimate())
+    fun initialFavorites(): List<FavoritePreset> = listOf(
+        FavoritePreset("preset-hot", "Hot Start", "flame", "#F97316", hotClimate()),
+        FavoritePreset("preset-cold", "Cold Start", "snowflake", "#0284C7", coldClimate())
     )
 }
